@@ -49,6 +49,15 @@ final class GameSirRumble: NSObject, StreamDelegate {
     private var pendingStrong: UInt8 = 0
     private var pendingWeak: UInt8 = 0
     private var updateScheduled = false
+    // diagnostics, under `lock`: what the engine handed over since the last report
+    private var statLevels = 0
+    private var statNonZero = 0
+    private var statMax: UInt8 = 0
+    // diagnostics, main thread: packets fully written, stream events seen
+    private var statPackets = 0
+    private var packetsLogged = 0
+    private var bytesRead = 0
+    private var reportTimer: Timer?
 
     // ---- main thread only ----
     private var session: EASession?
@@ -77,6 +86,9 @@ final class GameSirRumble: NSObject, StreamDelegate {
         lock.lock()
         pendingStrong = strong
         pendingWeak = weak
+        statLevels += 1
+        if strong != 0 || weak != 0 { statNonZero += 1 }
+        statMax = max(statMax, max(strong, weak))
         let alreadyScheduled = updateScheduled
         updateScheduled = true
         lock.unlock()
@@ -125,6 +137,7 @@ final class GameSirRumble: NSObject, StreamDelegate {
         if let pad, !installed {
             setSink(0, Self.sink)
             installed = true
+            startReports()
             RunJournal.app("vibrations : \(pad.manufacturer) \(pad.modelNumber) par son protocole (\(Self.protocolName)), joueur 1")
             // A short buzz when the game starts: proves the pad's protocol reaches its motors, whatever the game sends (some, like
             // Pokkén Tournament DX on this engine, send only zero strengths). The game's own rumble replaces it as soon as it sends any.
@@ -142,9 +155,31 @@ final class GameSirRumble: NSObject, StreamDelegate {
             setSink(0, nil)
             installed = false
             stopAndClose()
+            reportTimer?.invalidate()
+            reportTimer = nil
             RunJournal.app("vibrations : manette GameSir déconnectée, le joueur 1 revient aux vibrations du moteur")
         }
     }
+
+    /// Every 3 s while something happened: what the engine handed over and what reached the pad, so a silent pad shows where it stops.
+    private func startReports() {
+        reportTimer?.invalidate()
+        let t = Timer(timeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            self.lock.lock()
+            let levels = self.statLevels, nonZero = self.statNonZero, peak = self.statMax
+            self.statLevels = 0; self.statNonZero = 0; self.statMax = 0
+            self.lock.unlock()
+            let packets = self.statPackets, read = self.bytesRead
+            self.statPackets = 0; self.bytesRead = 0
+            if levels == 0 && packets == 0 && read == 0 { return }
+            RunJournal.app("vibrations : 3 s — \(levels) niveau(x) reçus du moteur (\(nonZero) non nuls, max \(peak)/255), \(packets) paquet(s) écrits, \(read) octet(s) lus de la manette, session \(self.session != nil ? "ouverte" : "fermée")")
+        }
+        RunLoop.main.add(t, forMode: .common)
+        reportTimer = t
+    }
+
+    private static func hex(_ b: [UInt8]) -> String { b.map { String(format: "%02x", $0) }.joined(separator: " ") }
 
     // MARK: - Writing the reports (main thread)
 
@@ -239,6 +274,11 @@ final class GameSirRumble: NSObject, StreamDelegate {
             if writingOffset == packet.count {
                 written = packet
                 writing = nil
+                statPackets += 1
+                if packetsLogged < 4 {
+                    packetsLogged += 1
+                    RunJournal.app("vibrations : paquet écrit vers la manette : \(Self.hex(packet))")
+                }
             }
         }
     }
@@ -260,10 +300,21 @@ final class GameSirRumble: NSObject, StreamDelegate {
             // nothing to read, but the pad stalls if its reports pile up
             guard let input = aStream as? InputStream else { return }
             var buf = [UInt8](repeating: 0, count: 64)
-            while input.hasBytesAvailable, input.read(&buf, maxLength: buf.count) > 0 {}
+            while input.hasBytesAvailable {
+                let n = input.read(&buf, maxLength: buf.count)
+                if n <= 0 { break }
+                if bytesRead == 0 && packetsLogged < 4 { RunJournal.app("vibrations : la manette a envoyé : \(Self.hex(Array(buf[0..<n])))") }
+                bytesRead += n
+            }
+        case .openCompleted:
+            RunJournal.app("vibrations : flux \(aStream is OutputStream ? "sortie" : "entrée") ouvert")
         case .hasSpaceAvailable:
             flush()
-        case .errorOccurred, .endEncountered:
+        case .errorOccurred:
+            RunJournal.app("vibrations : erreur du flux \(aStream is OutputStream ? "sortie" : "entrée") : \(aStream.streamError.map { "\($0)" } ?? "inconnue"), session fermée")
+            closeSession()
+        case .endEncountered:
+            RunJournal.app("vibrations : la manette a fermé le flux \(aStream is OutputStream ? "sortie" : "entrée"), session fermée")
             closeSession()
         default:
             break
