@@ -55,7 +55,8 @@ env:
 jobs:
   build:
     name: build and publish the IPA
-    runs-on: macos-latest
+    # the app needs Xcode 27 (docs/BUILDING.md: Xcode 26.6, the newest of macos-latest, does not compile it): GitHub's xcode-27 image has it
+    runs-on: xcode-27
     timeout-minutes: 120
     permissions:
       contents: write   # the release assets (only the publish steps get the token)
@@ -81,9 +82,10 @@ jobs:
           have="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' ios-app/project.yml)"
           [ "$have" = "$VERSION" ] || { echo "::error::ios-app/project.yml says MARKETING_VERSION $have, the tag $TAG says $VERSION"; exit 1; }
 
-      - name: Xcode (the newest on the runner)
+      - name: Xcode 27.2 (the maintainer's), else the newest release on the runner
         run: |
-          xc="$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | grep -vi beta | sort -V | tail -1)"
+          xc=/Applications/Xcode_27.2.app
+          [ -d "$xc" ] || xc="$(find /Applications -maxdepth 1 -name 'Xcode_*.app' | grep -viE 'beta|candidate' | sort -V | tail -1)"
           [ -n "$xc" ] && sudo xcode-select -s "$xc/Contents/Developer"
           xcodebuild -version
 
