@@ -8050,3 +8050,4 @@
 "Lancement automatique" = "Lancement automatique";
 "Sauter l'écran d'accueil du jeu" = "Sauter l'écran d'accueil du jeu";
 "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux.";
+"Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux." = "Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux.";

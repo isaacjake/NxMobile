@@ -2720,3 +2720,4 @@
 "Lancement automatique" = "Avvio automatico";
 "Sauter l'écran d'accueil du jeu" = "Salta la schermata iniziale del gioco";
 "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "Il pulsante dei cursori in alto sullo schermo durante il gioco. «Attenuato»: sempre visibile, discreto. «Auto»: scompare dopo 4 secondi. «Nascosto»: invisibile, ma un tocco nello stesso punto lo apre comunque. Vale per tutti i giochi.";
+"Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux." = "Tenere premuto per 2 secondi il pulsante Start (+) di un controller propone di uscire dal gioco. Vale per tutti i giochi.";

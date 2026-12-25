@@ -2735,3 +2735,4 @@
 "Lancement automatique" = "Auto launch";
 "Sauter l'écran d'accueil du jeu" = "Skip the game's home screen";
 "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "The sliders button at the top of the screen during play. « Dimmed »: always visible, subtle. « Auto »: disappears after 4 seconds. « Hidden »: invisible, but a tap in the same spot still opens it. Applies to every game.";
+"Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux." = "Holding a controller's Start (+) button for 2 seconds offers to quit the game. Applies to every game.";

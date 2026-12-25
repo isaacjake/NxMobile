@@ -2720,3 +2720,4 @@
 "Lancement automatique" = "自動起動";
 "Sauter l'écran d'accueil du jeu" = "ゲームのホーム画面をスキップ";
 "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "プレイ中に画面上部に表示されるスライダーボタン。「減光」：常に表示、控えめ。「自動」：4 秒後に消えます。「非表示」：見えませんが、同じ場所をタップすれば開きます。すべてのゲームに適用されます。";
+"Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux." = "コントローラのスタート（＋）ボタンを 2 秒間押し続けると、ゲームの終了を確認します。すべてのゲームに適用されます。";

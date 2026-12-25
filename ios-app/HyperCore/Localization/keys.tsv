@@ -1064,6 +1064,7 @@ Localizable	GPU −25 %	GPU −25 %	-	translate	Library/GameSheet.swift:522
 Localizable	Gamma (entrée → sortie)	Gamma (entrée → sortie)	-	translate	Settings/SettingsView.swift:543
 Localizable	Garde certaines cibles de rendu hors de la mémoire. Peut abîmer l'image : à n'essayer qu'en cas de manque de mémoire.	Garde certaines cibles de rendu hors de la mémoire. Peut abîmer l'image : à n'essayer qu'en cas de manque de mémoire.	-	translate	Library/GameSettingsCard.swift:1337
 Localizable	Garder	Garder	-	translate	Library/GameSettingsCard.swift:1101
+Localizable	Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux.	Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux.	-	translate	Library/GameSettingsCard.swift:947
 Localizable	Garder le cache de traduction	Garder le cache de traduction	-	translate	Settings/SettingsHome.swift:318
 Localizable	Garder les 30 dernières s prêtes	Garder les 30 dernières s prêtes	-	translate	Build/PlayerView.swift:1365
 Localizable	GitHub limite les requêtes sans compte (60 par heure) : réessaie plus tard.	GitHub limite les requêtes sans compte (60 par heure) : réessaie plus tard.	-	translate	Engine/UpstreamRefresh.swift:207
@@ -1420,7 +1421,7 @@ Localizable	Légère vibration au toucher des touches	Légère vibration au touc
 Localizable	Ma bibliothèque	Ma bibliothèque	-	translate	Settings/CompatibleGamesView.swift:86
 Localizable	Main droite	Main droite	-	translate	Settings/AccessibilityCard.swift:29
 Localizable	Main gauche	Main gauche	-	translate	Settings/AccessibilityCard.swift:28
-Localizable	Maintenir Start pour quitter	Maintenir Start pour quitter	-	translate	Build/PlayerView.swift:940
+Localizable	Maintenir Start pour quitter	Maintenir Start pour quitter	-	translate	Build/PlayerView.swift:940; Library/GameSettingsCard.swift:947
 Localizable	Maintien de cadence (FPS Hold)	Maintien de cadence (FPS Hold)	-	translate	Library/GameSettingsCard.swift:1382
 Localizable	Manette	Manette	-	translate	Build/PlayerView.swift:659; Library/ConsoleLandscapeLibraryView.swift:220; Library/ControlsSheet.swift:83
 Localizable	Manette non Nintendo : ses boutons font ce que dit leur lettre (le A d'une manette Xbox fait A). « Non » : ils gardent leur place (le bouton du bas fait B).	Manette non Nintendo : ses boutons font ce que dit leur lettre (le A d'une manette Xbox fait A). « Non » : ils gardent leur place (le bouton du bas fait B).	-	translate	Library/GameSettingsCard.swift:869

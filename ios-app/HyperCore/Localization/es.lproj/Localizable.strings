@@ -2735,3 +2735,4 @@
 "Lancement automatique" = "Inicio automático";
 "Sauter l'écran d'accueil du jeu" = "Omitir la pantalla de inicio del juego";
 "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "El botón de controles deslizantes en la parte superior de la pantalla durante la partida. « Atenuado »: siempre visible, discreto. « Auto »: desaparece tras 4 segundos. « Oculto »: invisible, pero un toque en el mismo lugar lo sigue abriendo. Se aplica a todos los juegos.";
+"Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux." = "Mantener pulsado el botón Start (+) de un mando durante 2 segundos ofrece salir del juego. Se aplica a todos los juegos.";
