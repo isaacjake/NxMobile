@@ -20,7 +20,7 @@ IPA_NAME=iBuilder-0.2.6.ipa
 IPA_SHA256=c2d4105a338a1bc3cdd1d042bd3346a7054ffce13980da4a5690c91e1c89a057
 PATCHES_SHA256=a9db9eb4d3cec2aa7e5b08be297d0963136c5f85d3f937becfe9afcf6e3ad0bf
 SRC="${1:-https://github.com/Absenti/iBuilder/releases/download/v0.2.6/$IPA_NAME}"
-die() { echo "install-engine-from-ipa: FAIL: $*" >&2; exit 1; }
+die() { echo "install-engine-from-ipa: FAIL: $*" >&2; [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error::install-engine-from-ipa: $*"; exit 1; }
 
 # the patches the IPA's host was built from must be this checkout's
 GOT_PATCHES="$(cd "$ROOT" && find engine-patches-next -type f -name '*.patch' | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(shasum -a 256 < "$f" | cut -d' ' -f1)" "$f"; done | shasum -a 256 | cut -d' ' -f1)"
@@ -50,7 +50,8 @@ APP="$X/ipa/Payload/HyperCore.app"
 CHAIN="$(sed -n 's:.*<key>shader_chain</key><string>\([0-9a-f]*\)</string>.*:\1:p' "$APP/HyperBuild.plist" | head -1)"
 RUST_CHAIN="$(grep -v '^#' "$ROOT/scripts/rust-shader-chain.txt" | head -1 | tr -d '[:space:]')"
 [ "$CHAIN" = "$RUST_CHAIN" ] || die "$IPA_NAME carries the shader chain $CHAIN, scripts/rust-shader-chain.txt says $RUST_CHAIN"
-strings -a "$APP/host-prebuilt.dylib" | grep -qxF "$CHAIN" || die "the host of $IPA_NAME does not carry its chain $CHAIN"
+# grep -q stops reading at the first match and strings then dies of SIGPIPE: under pipefail that would read as a failure, hence the || true (as in package-ipa.sh)
+{ strings -a "$APP/host-prebuilt.dylib" 2>/dev/null || true; } | grep -qxF "$CHAIN" || die "the host of $IPA_NAME does not carry its chain $CHAIN"
 
 # the engine tree scripts/bundle-data.sh reads: the IPA's dm/ (game tables, host and gfx sources), plus dmsh_chain.h
 mkdir -p "$X/engine"
