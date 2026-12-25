@@ -4,19 +4,10 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
-	<!-- One folder per language under Localization/ (docs/LOCALIZATION.md).  English is the development region: a device language that is
-	     not listed here gets English. -->
+	<!-- The app ships English only (Localization/en.lproj): every device language gets English. -->
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
-		<string>fr</string>
-		<string>es</string>
-		<string>de</string>
-		<string>it</string>
-		<string>pt-BR</string>
-		<string>ja</string>
-		<string>ko</string>
-		<string>zh-Hans</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>iBuilderNX</string>

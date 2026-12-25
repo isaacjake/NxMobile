@@ -203,7 +203,6 @@ struct PlayerHome: View {
                         HStack(spacing: 10) {
                             glassTile("Mods et cheats", symbol: "puzzlepiece.extension", line: Text(modsLine), id: "player-mods") { panel = .mods }
                             glassTile("NAS", symbol: "externaldrive.connected.to.line.below", line: Text(nasLine), id: "player-nas") { panel = .nas }
-                            glassTile("Langue", symbol: "globe", line: Text(languageLine), id: "player-language") { panel = .language }
                         }
 
                         if hasGuide {

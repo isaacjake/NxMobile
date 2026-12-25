@@ -2958,21 +2958,17 @@ func testLanguageChoice() {
     }
 
     typealias A = AppLanguageLogic
-    check(A.choice(nil) == nil && A.choice("ru") == nil, "Système, and an unshipped code, are no choice")
-    checkEqual(A.choice("es"), "es", "a shipped language")
-    checkEqual(A.choice("pt-BR"), "pt-BR", "a shipped language with a region")
-    checkEqual(A.appleLanguages(for: "zh-Hans"), ["zh-Hans"], "a choice writes the one code")
+    // the app ships English only
+    checkEqual(A.codes, ["en"], "English is the only shipped language")
+    check(A.choice(nil) == nil && A.choice("fr") == nil && A.choice("ru") == nil, "Système, and an unshipped code, are no choice")
+    checkEqual(A.choice("en"), "en", "the shipped language")
+    checkEqual(A.appleLanguages(for: "en"), ["en"], "a choice writes the one code")
     check(A.appleLanguages(for: nil) == nil, "Système removes AppleLanguages")
-    checkEqual(A.resolve(["ru-RU", "fr-FR"]), "fr", "iOS picks the first shipped language")
-    checkEqual(A.resolve(["de-DE", "fr-FR"]), "de", "German with a region")
-    checkEqual(A.resolve(["ja-JP"]), "ja", "Japanese with a region")
-    checkEqual(A.resolve(["pt-PT"]), "pt-BR", "any Portuguese gets the shipped Brazilian Portuguese")
-    checkEqual(A.resolve(["zh-Hans-CN"]), "zh-Hans", "Simplified Chinese with a region")
-    checkEqual(A.resolve(["zh-Hant-TW"]), "en", "Traditional Chinese is not shipped: English")
-    checkEqual(A.resolve(["ru"]), "en", "nothing shipped: English (the development region)")
-    check(A.needsRelaunch(choice: "en", running: "fr", system: ["fr-FR"]), "English chosen in a French app: relaunch")
-    check(!A.needsRelaunch(choice: nil, running: "fr", system: ["fr-FR"]), "Système, already French: nothing to do")
-    check(A.needsRelaunch(choice: nil, running: "en", system: ["fr-FR"]), "back to Système from English on a French iPhone: relaunch")
+    checkEqual(A.resolve(["fr-FR"]), "en", "a French device gets English")
+    checkEqual(A.resolve(["ja-JP", "de-DE"]), "en", "any device language gets English")
+    checkEqual(A.resolve(["zh-Hans-CN"]), "en", "Chinese gets English (zh-Hans is not shipped)")
+    checkEqual(A.resolve(["pt-PT"]), "en", "Portuguese gets English (pt-BR is not shipped)")
+    check(!A.needsRelaunch(choice: nil, running: "en", system: ["fr-FR"]), "Système on a French device: already English, nothing to do")
     checkEqual(A.ownName("fr"), "Français", "a language in itself")
 }
 

@@ -35,7 +35,9 @@ LOC = os.path.join(APP, 'Localization')
 KEYS = os.path.join(LOC, 'keys.tsv')
 INFO_PLIST = os.path.join(APP, 'Support', 'Info.plist')
 SOURCE_LANG = 'fr'
-LANGS = ['en', 'es', 'de', 'it', 'pt-BR', 'ja', 'ko', 'zh-Hans']
+# the app ships English only: French is still the source text of the keys, but no fr.lproj (nor any other language) is shipped
+LANGS = ['en']
+SHIP_SOURCE_LANG = False
 TABLES = ['Localizable', 'AppShortcuts', 'InfoPlist']
 
 # printf-style specifiers: %@ %lld %d %u %f %.1f %02d %1$@ %%  (flags / width / precision are layout, not type)
@@ -260,11 +262,12 @@ def cmd_extract(args):
         out.write('table\tkey\tsource\tspecifiers\tkind\tlocations\n')
         for table, key, source, spec, kind, locs in rows:
             out.write('\t'.join([table, tsv_escape(key), tsv_escape(source), spec, kind, '; '.join(sorted(locs, key=_loc_sort)[:3])]) + '\n')
-    # fr.lproj: every key maps to itself (InfoPlist: the key to the French value of Info.plist)
+    # fr.lproj: every key maps to itself (InfoPlist: the key to the French value of Info.plist); not written while the app ships English only
     fr = os.path.join(LOC, SOURCE_LANG + '.lproj')
-    os.makedirs(fr, exist_ok=True)
+    if SHIP_SOURCE_LANG:
+        os.makedirs(fr, exist_ok=True)
     counts = {}
-    for table in TABLES:
+    for table in TABLES if SHIP_SOURCE_LANG else []:
         mine = [r for r in rows if r[0] == table and (r[4] == 'translate' or table == 'AppShortcuts')]
         counts[table] = len(mine)
         write_strings(os.path.join(fr, table + '.strings'), mine, table)
@@ -413,7 +416,7 @@ def main():
     e.add_argument('--derived', required=True)
     c = sub.add_parser('check')
     c.add_argument('--keys', default=KEYS)
-    c.add_argument('--langs', nargs='+', default=LANGS + [SOURCE_LANG])
+    c.add_argument('--langs', nargs='+', default=LANGS + ([SOURCE_LANG] if SHIP_SOURCE_LANG else []))
     c.add_argument('-v', '--verbose', action='store_true')
     args = ap.parse_args()
     sys.exit(cmd_extract(args) if args.cmd == 'extract' else cmd_check(args))

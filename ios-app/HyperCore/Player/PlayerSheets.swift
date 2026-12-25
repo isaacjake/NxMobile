@@ -112,8 +112,6 @@ struct PlayerSettingsSheet: View {
                 if let id = game?.id {
                     GameSettingsCard(id: id, refresh: $tick)
                 }
-                // the app's own language (the game's is a row of the card above): the same row as iBuilderNX's Réglages
-                GroupCard { AppLanguageRow() }
                 // the same switch as iBuilderNX's Réglages › Expérimental (`shader_gl_capture`, read by the chain at the boot: crate::glcapture); the export carries
                 // the app's choice (manifest `gl_capture`, set at the first launch by `ExportedGame.installIfNeeded`)
                 GroupCard {

@@ -725,8 +725,6 @@ struct SettingsHome: View {
     }
 
     @ViewBuilder private var diagnosticRows: some View {
-        found("Langue", "La langue de l'app ; « Système » suit celle de l'\(DeviceCompat.deviceWord).") { AppLanguageRow() }
-        separator
         found("Cet \(DeviceCompat.deviceWord)", "clés, certificat, mémoire") {
             Button { page = "cles" } label: { ListRow(title: "Cet \(DeviceCompat.deviceWord)", value: "clés, certificat, mémoire", symbol: DeviceCompat.deviceSymbol) }.buttonStyle(.plain)
         }
