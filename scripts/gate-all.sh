@@ -18,7 +18,7 @@
 #      scripts/gate-host-surface.sh    contracts/host-surface.tsv against the code: every dm_*/mtl_*
 #                                      the app resolves is declared, with its provenance and whether
 #                                      it can change during a game (prints the unverified ones)
-#   4. scripts/check-l10n.sh           en/es/zh-Hans/fr .strings catalogs match ios-app/HyperCore/Localization/keys.tsv
+#   4. scripts/check-l10n.sh           the en .strings catalogs (the only language shipped) match ios-app/HyperCore/Localization/keys.tsv
 #                                      (missing/extra keys, format specifiers, syntax)
 #   5. scripts/gate-c-tests.sh         syntax check of app/c/inapp_shim.cpp and app/c/test/run.sh (runs nsz_test and
 #                                      spvc_test when ZSTD_SRC and SPVC_INC are present, says SKIP without them)

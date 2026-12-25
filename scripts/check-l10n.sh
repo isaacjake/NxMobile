@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # check-l10n.sh -- do the language files agree with the key list? (docs/LOCALIZATION.md)
 #
-#   scripts/check-l10n.sh                     en, es, zh-Hans (and fr, which must be the identity), 8 lines of detail per problem
+#   scripts/check-l10n.sh                     en (the only language the app ships), 8 lines of detail per problem
 #   scripts/check-l10n.sh -v                  every problem
-#   scripts/check-l10n.sh --langs es zh-Hans  only those
+#   scripts/check-l10n.sh --langs en          only those
 #   scripts/check-l10n.sh --keys <file>       another list than ios-app/HyperCore/Localization/keys.tsv
 #
 # For each language and each of Localizable / AppShortcuts / InfoPlist .strings it reports
