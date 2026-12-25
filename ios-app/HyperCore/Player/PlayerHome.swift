@@ -109,6 +109,8 @@ struct PlayerHome: View {
     @State private var languageLine = AppLanguageRow.currentValue
     @State private var shareURL: URL?
     @State private var logsMessage: String?
+    /// Why « Préparer » did nothing (the queue's refusal), shown in the shaders card.
+    @State private var prepMessage: String?
     @State private var showGuide = false
     @State private var hasGuide = false
     @Environment(\.scenePhase) private var scenePhase
@@ -393,7 +395,14 @@ struct PlayerHome: View {
                         .buttonStyle(.plain)
                     } else if let p = plan {
                         Button("Préparer") {
-                            prep.enqueue(game.id, name: game.name, scope: prep.defaultScope(p))
+                            prepMessage = nil
+                            if prep.isQueued(game.id) {
+                                // left in the queue (a queue loaded stopped at launch, or stopped after a game held the engine): this screen has no
+                                // « Reprendre la file », so « Préparer » starts the queue again instead of being refused in silence
+                                prep.resumeQueue()
+                            } else {
+                                prep.enqueue(game.id, name: game.name, scope: prep.defaultScope(p)) { why in prepMessage = why }
+                            }
                         }
                         .font(Theme.display(12, .bold))
                         .foregroundStyle(palette.onPrimary)
@@ -402,6 +411,12 @@ struct PlayerHome: View {
                         .background(Capsule().fill(palette.primary))
                         .buttonStyle(.plain)
                     }
+                }
+                if let m = prepMessage ?? prep.notice {
+                    Text(m)
+                        .font(Theme.body(11))
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(14)
