@@ -835,6 +835,10 @@ void *gameapp_pad_create(double width, double height, int *why)
        ("no output" in the DM_RUMBLE_LOG lines) and a controller never got its motors nor the phone fallback (engine-patches-next/0556).
        The engine's own iOS front end calls it just before it makes the touch gamepad (front_ios.m, startGame): same place here. It runs
        once (dispatch_once), sets up player 1 on the phone's Taptic Engine and lets each controller connected from now on get its motors. */
+    /* the host's rumble report (hle_hid.c, read at each send): once a second while the game sends, how many values, how many reached no
+       controller or phone, and their peak strength. What tells a game that sends nothing from a value dropped on the way. A choice made
+       outside (the environment) is kept. */
+    setenv("DM_RUMBLE_LOG", "1", 0);
     void (*haptics_init)(void) = (void (*)(void)) host_sym("dm_haptics_apple_init");
     if (haptics_init != NULL) {
         haptics_init();
