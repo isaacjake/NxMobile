@@ -31,6 +31,8 @@ on:
         default: true
   push:
     tags: ["v*"]
+    # a push to the branch build-ipa builds only (no release, the IPA is the run's artifact) as the tag v0.2.6: change that default below when MARKETING_VERSION changes
+    branches: [build-ipa]
 
 concurrency:
   group: build-ipa-${{ inputs.tag || github.ref_name }}
@@ -44,8 +46,8 @@ defaults:
     shell: bash
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
-  PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || 'v0.2.6' }}
+  PUBLISH: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || inputs.publish }}
   RUST_TOOLCHAIN: "1.100.0"
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
