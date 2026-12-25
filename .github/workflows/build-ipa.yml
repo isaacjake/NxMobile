@@ -68,6 +68,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # This repository was uploaded through the GitHub API, which stores every file as 100644: give the scripts back the executable bit the workflow and the scripts rely on.
+      - name: Executable scripts
+        run: |
+          find . -path ./.git -prune -o -type f -name '*.sh' -exec chmod +x {} +
+          chmod +x scripts/l10n.py scripts/update-source.py scripts/scrub-build-paths.py scripts/make-free-fonts.py
+
       - name: MARKETING_VERSION is the tag's version
         run: |
           have="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' ios-app/project.yml)"
@@ -97,8 +103,13 @@ jobs:
         run: scripts/fetch-deps.sh device --app-only
 
       - name: Engine inputs (pinned by sidestore/engine-inputs.env)
+        # The pinned engine-inputs pre-release is on Absenti/iBuilder and is not always published: when its download fails, the same engine half is taken from the official
+        # iBuilder-0.2.6.ipa (scripts/install-engine-from-ipa.sh, which checks that chain, engine and patches are this checkout's).
         run: |
-          scripts/fetch-engine-inputs.sh
+          if ! scripts/fetch-engine-inputs.sh; then
+            echo "::warning::the pinned engine-inputs archive is not available: taking the engine half from the official iBuilder-0.2.6.ipa"
+            scripts/install-engine-from-ipa.sh
+          fi
           echo "IBUILDER_ENGINE_NEXT_DM=$PWD/target/engine-inputs/engine" >> "$GITHUB_ENV"
 
       - name: scripts/package-ipa.sh device
