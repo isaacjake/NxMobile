@@ -306,7 +306,8 @@ struct PlayerView: View {
             let down = GCController.controllers().contains { $0.extendedGamepad?.buttonMenu.isPressed == true }
             guard holdStartQuit, down, !quitting, failure == nil else { startHeld = 0; return }
             if startHeld >= 0 { startHeld += 0.1 }
-            if startHeld >= 1.95 { startHeld = -1; askQuit = true }   // once per press
+            // held 2 seconds: quits at once, no confirmation (the overlay's Quit button still asks)
+            if startHeld >= 1.95 { startHeld = -1; quitting = true; onQuit() }
         }
         .onReceive(NotificationCenter.default.publisher(for: Notification.Name("OpenSlidersOverlay"))) { _ in
             guard failure == nil && !quitting && !guideOpen else { return }

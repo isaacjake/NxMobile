@@ -1064,7 +1064,7 @@ Localizable	GPU −25 %	GPU −25 %	-	translate	Library/GameSheet.swift:522
 Localizable	Gamma (entrée → sortie)	Gamma (entrée → sortie)	-	translate	Settings/SettingsView.swift:543
 Localizable	Garde certaines cibles de rendu hors de la mémoire. Peut abîmer l'image : à n'essayer qu'en cas de manque de mémoire.	Garde certaines cibles de rendu hors de la mémoire. Peut abîmer l'image : à n'essayer qu'en cas de manque de mémoire.	-	translate	Library/GameSettingsCard.swift:1337
 Localizable	Garder	Garder	-	translate	Library/GameSettingsCard.swift:1101
-Localizable	Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux.	Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux.	-	translate	Library/GameSettingsCard.swift:947
+Localizable	Garder le bouton Start (+) d'une manette enfoncé 2 secondes quitte le jeu tout de suite, sans confirmation. Vaut pour tous les jeux.	Garder le bouton Start (+) d'une manette enfoncé 2 secondes quitte le jeu tout de suite, sans confirmation. Vaut pour tous les jeux.	-	translate	Library/GameSettingsCard.swift:947
 Localizable	Garder le cache de traduction	Garder le cache de traduction	-	translate	Settings/SettingsHome.swift:318
 Localizable	Garder les 30 dernières s prêtes	Garder les 30 dernières s prêtes	-	translate	Build/PlayerView.swift:1365
 Localizable	GitHub limite les requêtes sans compte (60 par heure) : réessaie plus tard.	GitHub limite les requêtes sans compte (60 par heure) : réessaie plus tard.	-	translate	Engine/UpstreamRefresh.swift:207

@@ -946,7 +946,7 @@ struct GameSettingsCard: View {
                       env: "DM_RUMBLE_MIN", rows: lr, fallback: coolMax ? "0.35" : nil,
                       [("0", "Aucun"), ("0.2", "0,2"), ("0.35", "0,35"), ("0.45", "0,45"), ("0.6", "0,6")])
         }
-        boundRow("Maintenir Start pour quitter", caption: "Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux.",
+        boundRow("Maintenir Start pour quitter", caption: "Garder le bouton Start (+) d'une manette enfoncé 2 secondes quitte le jeu tout de suite, sans confirmation. Vaut pour tous les jeux.",
                  options: [("1", "Activé"), ("0", "Désactivé")],
                  selection: Binding(get: { holdStartQuit ? "1" : "0" }, set: { holdStartQuit = $0 == "1" }))
         boundRow("Bouton réglages", caption: "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux.",
