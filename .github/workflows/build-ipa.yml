@@ -115,7 +115,33 @@ jobs:
           echo "IBUILDER_ENGINE_NEXT_DM=$PWD/target/engine-inputs/engine" >> "$GITHUB_ENV"
 
       - name: scripts/package-ipa.sh device
-        run: scripts/package-ipa.sh device
+        # on failure the compiler errors and the end of the failing log become annotations: they are readable without signing in, the job log is not
+        run: |
+          set +e
+          scripts/package-ipa.sh device 2>&1 | tee build-step.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" != 0 ]; then
+            python3 - "$PWD" build-step.log build/ffi.log build/xcodebuild-device.log <<'PY'
+          import os, re, sys
+          root = sys.argv[1]
+          def enc(t): return t.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+          seen, n = set(), 0
+          for log in sys.argv[2:]:
+              if not os.path.isfile(log): continue
+              lines = open(log, errors='replace').read().splitlines()
+              for l in lines:
+                  m = re.match(r'(/[^:]+):(\d+):(?:(\d+):)? (?:fatal )?error: (.*)', l)
+                  if m and n < 10 and l not in seen:
+                      seen.add(l); n += 1
+                      f = os.path.relpath(m.group(1), root)
+                      print(f"::warning file={f},line={m.group(2)},col={m.group(3) or 1},title=compile error::{enc(m.group(4))}")
+                  elif re.search(r'^error(\[E\d+\])?:|Undefined symbols|FAIL', l) and n < 10 and l not in seen:
+                      seen.add(l); n += 1
+                      print(f"::warning title={os.path.basename(log)}::{enc(l)}")
+              print(f"::error title=end of {os.path.basename(log)}::{enc(chr(10).join(lines[-40:]))}")
+          PY
+            exit "$rc"
+          fi
 
       - name: iBuilder-${{ env.VERSION }}.ipa
         run: |
