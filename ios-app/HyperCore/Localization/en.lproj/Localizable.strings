@@ -2728,3 +2728,10 @@
 "lit la forme de l'image du jeu" = "reads the shape of the game's picture";
 "lit le cadrage courant" = "reads the current framing";
 "cadrage ajuster/remplir/étirer, en jeu" = "fit/fill/stretch framing, in game";
+"Maintenir Start pour quitter" = "Hold Start to quit";
+"2 secondes" = "2 seconds";
+"Bouton réglages" = "Settings button";
+"Le bouton à curseurs en jeu" = "The in-game sliders button";
+"Lancement automatique" = "Auto launch";
+"Sauter l'écran d'accueil du jeu" = "Skip the game's home screen";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "The sliders button at the top of the screen during play. « Dimmed »: always visible, subtle. « Auto »: disappears after 4 seconds. « Hidden »: invisible, but a tap in the same spot still opens it. Applies to every game.";

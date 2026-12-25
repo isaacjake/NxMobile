@@ -2728,3 +2728,10 @@
 "lit la forme de l'image du jeu" = "读取游戏画面的比例";
 "lit le cadrage courant" = "读取当前画面取景";
 "cadrage ajuster/remplir/étirer, en jeu" = "画面适应/填充/拉伸，游戏中";
+"Maintenir Start pour quitter" = "长按 Start 退出";
+"2 secondes" = "2 秒";
+"Bouton réglages" = "设置按钮";
+"Le bouton à curseurs en jeu" = "游戏中的滑块按钮";
+"Lancement automatique" = "自动启动";
+"Sauter l'écran d'accueil du jeu" = "跳过游戏主屏幕";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "游戏时屏幕顶部的滑块按钮。« 半透明 »：始终可见，不显眼。« 自动 »：4 秒后消失。« 隐藏 »：不可见，但点按同一位置仍可打开。适用于所有游戏。";

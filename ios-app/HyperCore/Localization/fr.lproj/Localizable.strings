@@ -8043,3 +8043,10 @@
 "lit la forme de l'image du jeu" = "lit la forme de l'image du jeu";
 "lit le cadrage courant" = "lit le cadrage courant";
 "cadrage ajuster/remplir/étirer, en jeu" = "cadrage ajuster/remplir/étirer, en jeu";
+"Maintenir Start pour quitter" = "Maintenir Start pour quitter";
+"2 secondes" = "2 secondes";
+"Bouton réglages" = "Bouton réglages";
+"Le bouton à curseurs en jeu" = "Le bouton à curseurs en jeu";
+"Lancement automatique" = "Lancement automatique";
+"Sauter l'écran d'accueil du jeu" = "Sauter l'écran d'accueil du jeu";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux.";

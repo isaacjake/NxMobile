@@ -2713,3 +2713,10 @@
 "lit la forme de l'image du jeu" = "liest die Form des Spielbilds";
 "lit le cadrage courant" = "liest den aktuellen Bildausschnitt";
 "cadrage ajuster/remplir/étirer, en jeu" = "Bildausschnitt anpassen/füllen/strecken, im Spiel";
+"Maintenir Start pour quitter" = "Start halten zum Beenden";
+"2 secondes" = "2 Sekunden";
+"Bouton réglages" = "Einstellungstaste";
+"Le bouton à curseurs en jeu" = "Die Regler-Taste im Spiel";
+"Lancement automatique" = "Automatischer Start";
+"Sauter l'écran d'accueil du jeu" = "Startbildschirm des Spiels überspringen";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "Die Regler-Taste oben am Bildschirm während des Spiels. „Gedämpft“: immer sichtbar, unauffällig. „Auto“: verschwindet nach 4 Sekunden. „Verborgen“: unsichtbar, aber ein Tippen an derselben Stelle öffnet sie weiterhin. Gilt für alle Spiele.";

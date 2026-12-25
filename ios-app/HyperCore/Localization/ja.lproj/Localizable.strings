@@ -2713,3 +2713,10 @@
 "lit la forme de l'image du jeu" = "ゲーム画像の形を読み取る";
 "lit le cadrage courant" = "現在のフレーミングを読み取る";
 "cadrage ajuster/remplir/étirer, en jeu" = "フレーミング（フィット/フィル/引き伸ばし）、ゲーム中";
+"Maintenir Start pour quitter" = "スタート長押しで終了";
+"2 secondes" = "2 秒";
+"Bouton réglages" = "設定ボタン";
+"Le bouton à curseurs en jeu" = "ゲーム中のスライダーボタン";
+"Lancement automatique" = "自動起動";
+"Sauter l'écran d'accueil du jeu" = "ゲームのホーム画面をスキップ";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "プレイ中に画面上部に表示されるスライダーボタン。「減光」：常に表示、控えめ。「自動」：4 秒後に消えます。「非表示」：見えませんが、同じ場所をタップすれば開きます。すべてのゲームに適用されます。";

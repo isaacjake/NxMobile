@@ -881,6 +881,8 @@ struct GameSettingsCard: View {
     @State private var history: [SessionSummary] = []
     @State private var answered: SessionHistory.Answer?
     @Environment(\.gameAccent) private var gameAccent
+    /// the in-game sliders button (PlayerView): one setting for every game, the same one its « Bouton réglages » row changes
+    @AppStorage("sliders_button") private var slidersButton = "dim"
 
     private func row(_ label: LocalizedStringKey, caption: LocalizedStringKey? = nil, key: String, fallback: String,
                      implied: (() -> Bool)? = nil, after: (() -> Void)? = nil, _ options: [(String, LocalizedStringKey)]) -> AnyView {
@@ -940,6 +942,8 @@ struct GameSettingsCard: View {
                       env: "DM_RUMBLE_MIN", rows: lr, fallback: coolMax ? "0.35" : nil,
                       [("0", "Aucun"), ("0.2", "0,2"), ("0.35", "0,35"), ("0.45", "0,45"), ("0.6", "0,6")])
         }
+        boundRow("Bouton réglages", caption: "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux.",
+                 options: [("dim", "Atténué"), ("fade", "Auto"), ("off", "Caché")], selection: $slidersButton)
         engineRow("Retour tactile", caption: "Un léger tap quand tu appuies sur un bouton à l'écran.",
                   env: "DM_TOUCH_HAPTICS", rows: lr, fallback: coolMax ? "0" : nil, [("1", "Activé"), ("0", "Coupé")])
         engineRow("Appuyer pour rejoindre", caption: "Avec plusieurs manettes : une manette devient un joueur quand tu appuies sur un de ses boutons. « Non » : chaque manette reçoit un numéro de joueur dès sa connexion.",

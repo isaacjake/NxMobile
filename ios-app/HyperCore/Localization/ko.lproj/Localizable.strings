@@ -2713,3 +2713,10 @@
 "lit la forme de l'image du jeu" = "게임 화면의 비율을 읽음";
 "lit le cadrage courant" = "현재 프레이밍을 읽음";
 "cadrage ajuster/remplir/étirer, en jeu" = "프레이밍 맞춤/채움/늘림, 게임 중";
+"Maintenir Start pour quitter" = "Start 길게 눌러 종료";
+"2 secondes" = "2초";
+"Bouton réglages" = "설정 버튼";
+"Le bouton à curseurs en jeu" = "게임 중 슬라이더 버튼";
+"Lancement automatique" = "자동 실행";
+"Sauter l'écran d'accueil du jeu" = "게임 홈 화면 건너뛰기";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "플레이 중 화면 위쪽에 있는 슬라이더 버튼. ‘어둡게’: 항상 보이지만 눈에 덜 띕니다. ‘자동’: 4초 후 사라집니다. ‘숨김’: 보이지 않지만 같은 자리를 탭하면 열립니다. 모든 게임에 적용됩니다.";

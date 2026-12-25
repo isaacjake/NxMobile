@@ -2713,3 +2713,10 @@
 "lit la forme de l'image du jeu" = "lê o formato da imagem do jogo";
 "lit le cadrage courant" = "lê o enquadramento atual";
 "cadrage ajuster/remplir/étirer, en jeu" = "enquadramento ajustar/preencher/esticar, no jogo";
+"Maintenir Start pour quitter" = "Segurar Start para sair";
+"2 secondes" = "2 segundos";
+"Bouton réglages" = "Botão de ajustes";
+"Le bouton à curseurs en jeu" = "O botão de controles deslizantes no jogo";
+"Lancement automatique" = "Início automático";
+"Sauter l'écran d'accueil du jeu" = "Pular a tela inicial do jogo";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "O botão de controles deslizantes no topo da tela durante o jogo. “Atenuado”: sempre visível, discreto. “Auto”: desaparece após 4 segundos. “Oculto”: invisível, mas um toque no mesmo lugar ainda o abre. Vale para todos os jogos.";

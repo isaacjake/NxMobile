@@ -2713,3 +2713,10 @@
 "lit la forme de l'image du jeu" = "legge la forma dell'immagine del gioco";
 "lit le cadrage courant" = "legge l'inquadratura attuale";
 "cadrage ajuster/remplir/étirer, en jeu" = "inquadratura adatta/riempi/allunga, in gioco";
+"Maintenir Start pour quitter" = "Tieni premuto Start per uscire";
+"2 secondes" = "2 secondi";
+"Bouton réglages" = "Pulsante impostazioni";
+"Le bouton à curseurs en jeu" = "Il pulsante dei cursori in gioco";
+"Lancement automatique" = "Avvio automatico";
+"Sauter l'écran d'accueil du jeu" = "Salta la schermata iniziale del gioco";
+"Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "Il pulsante dei cursori in alto sullo schermo durante il gioco. «Attenuato»: sempre visibile, discreto. «Auto»: scompare dopo 4 secondi. «Nascosto»: invisibile, ma un tocco nello stesso punto lo apre comunque. Vale per tutti i giochi.";
