@@ -61,6 +61,8 @@ final class GameSirRumble: NSObject, StreamDelegate {
     private var installed = false
     private var observing = false
     private var appActive = true
+    /// While the test buzz plays, the game's levels are not applied (a game sending zeros would cut it at once).
+    private var testUntil = Date.distantPast
 
     /// A new host is loaded (the touch gamepad was just made): take player 1's rumble if a G8+ is connected. The host is a new
     /// one at each boot, so what was installed in an earlier one does not count.
@@ -84,7 +86,7 @@ final class GameSirRumble: NSObject, StreamDelegate {
             self.updateScheduled = false
             let s = self.pendingStrong, w = self.pendingWeak
             self.lock.unlock()
-            if self.appActive { self.apply(strong: s, weak: w) }
+            if self.appActive, Date() >= self.testUntil { self.apply(strong: s, weak: w) }
         }
     }
 
@@ -124,6 +126,18 @@ final class GameSirRumble: NSObject, StreamDelegate {
             setSink(0, Self.sink)
             installed = true
             RunJournal.app("vibrations : \(pad.manufacturer) \(pad.modelNumber) par son protocole (\(Self.protocolName)), joueur 1")
+            // A short buzz when the game starts: proves the pad's protocol reaches its motors, whatever the game sends (some, like
+            // Pokkén Tournament DX on this engine, send only zero strengths). The game's own rumble replaces it as soon as it sends any.
+            testUntil = Date().addingTimeInterval(0.35)
+            apply(strong: 160, weak: 160)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self, self.installed else { return }
+                self.lock.lock()
+                let s = self.pendingStrong, w = self.pendingWeak
+                self.lock.unlock()
+                self.apply(strong: s, weak: w)   // back to what the game asks for now
+            }
+            RunJournal.app("vibrations : petite vibration de test envoyée à la manette GameSir (\(session != nil ? "session ouverte" : "session non ouverte"))")
         } else if pad == nil, installed {
             setSink(0, nil)
             installed = false
