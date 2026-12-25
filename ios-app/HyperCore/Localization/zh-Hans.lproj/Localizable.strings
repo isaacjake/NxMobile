@@ -2736,3 +2736,4 @@
 "Sauter l'écran d'accueil du jeu" = "跳过游戏主屏幕";
 "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux." = "游戏时屏幕顶部的滑块按钮。« 半透明 »：始终可见，不显眼。« 自动 »：4 秒后消失。« 隐藏 »：不可见，但点按同一位置仍可打开。适用于所有游戏。";
 "Garder le bouton Start (+) d'une manette enfoncé 2 secondes propose de quitter le jeu. Vaut pour tous les jeux." = "按住手柄的 Start (+) 按钮 2 秒，会提示退出游戏。适用于所有游戏。";
+"Le jeu démarre tout seul à l'ouverture de l'app, sans passer par cet écran. Une fois par ouverture : quitter le jeu ramène ici sans le relancer." = "打开 App 时游戏自动启动，跳过此界面。每次打开仅一次：退出游戏后会回到这里，不会重新启动。";

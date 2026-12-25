@@ -885,6 +885,8 @@ struct GameSettingsCard: View {
     @AppStorage("sliders_button") private var slidersButton = "dim"
     /// hold Start on a controller for 2 seconds to be asked to quit (PlayerView): one setting for every game, the same as its in-game row
     @AppStorage("hold_start_quit") private var holdStartQuit = true
+    /// an exported app starts its game by itself when it opens (PlayerRoot, once per app start): off unless the player turns it on
+    @AppStorage("auto_launch") private var autoLaunch = false
 
     private func row(_ label: LocalizedStringKey, caption: LocalizedStringKey? = nil, key: String, fallback: String,
                      implied: (() -> Bool)? = nil, after: (() -> Void)? = nil, _ options: [(String, LocalizedStringKey)]) -> AnyView {
@@ -1027,6 +1029,11 @@ struct GameSettingsCard: View {
 
     /// The rows shown first, without opening anything.
     @ViewBuilder private func essentialRows(_ lr: [String: LauncherRow]) -> some View {
+        if ExportedGame.isPlayer {
+            boundRow("Lancement automatique", caption: "Le jeu démarre tout seul à l'ouverture de l'app, sans passer par cet écran. Une fois par ouverture : quitter le jeu ramène ici sans le relancer.",
+                     options: [("0", "Désactivé"), ("1", "Activé")],
+                     selection: Binding(get: { autoLaunch ? "1" : "0" }, set: { autoLaunch = $0 == "1" }))
+        }
         found("Langue du jeu", key: GameLanguageLogic.key) { GameLanguagePicker(id: id) }
         row("Mode Auto", caption: "Mesure le GPU pendant la première minute de jeu puis choisit la cadence (60, 40 ou 30) ; baisse la taille de la 3D avant la surchauffe et la remonte au frais (jeux qui acceptent une taille de rendu). S'applique au lancement suivant.",
             key: "auto_tune", fallback: "0", [("0", "Non"), ("1", "Oui")])

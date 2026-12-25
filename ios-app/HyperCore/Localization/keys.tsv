@@ -1240,7 +1240,7 @@ Localizable	Labo moteur	Labo moteur	-	translate	Settings/EngineLabView.swift:14;
 Localizable	Lance le jeu en mode muet (DM_AUDIO_MUTE).	Lance le jeu en mode muet (DM_AUDIO_MUTE).	-	translate	Library/GameSettingsCard.swift:1403
 Localizable	Lance un premier scan pour chercher une valeur en mémoire.	Lance un premier scan pour chercher une valeur en mémoire.	-	translate	Engine/AmiiboBridge.swift:189
 Localizable	Lancement	Lancement	-	translate	System/DecisionJournalLogic.swift:91
-Localizable	Lancement automatique	Lancement automatique	-	translate	Build/PlayerView.swift:953
+Localizable	Lancement automatique	Lancement automatique	-	translate	Build/PlayerView.swift:953; Library/GameSettingsCard.swift:1033
 Localizable	Lancer l'essai	Lancer l'essai	-	translate	Library/FlagDoctorCard.swift:207
 Localizable	Lancer la chaîne	Lancer la chaîne	-	translate	Build/BuildToolsView.swift:179
 Localizable	Lancer le jeu sélectionné (espace)	Lancer le jeu sélectionné (espace)	-	translate	Pad/PadLibrary.swift:120
@@ -1294,6 +1294,7 @@ Localizable	Le jeu construit est introuvable : relance un build.	Le jeu construi
 Localizable	Le jeu dessine sans programme OpenGL	Le jeu dessine sans programme OpenGL	-	translate	System/CrashDoctor.swift:69
 Localizable	Le jeu dessine une image à la forme de l'écran au lieu du 16:9. Plus haute : plus de pixels, un peu plus de GPU et de chaleur. « Portrait plein » étend l'image en portrait jusqu'en haut de l'écran.	Le jeu dessine une image à la forme de l'écran au lieu du 16:9. Plus haute : plus de pixels, un peu plus de GPU et de chaleur. « Portrait plein » étend l'image en portrait jusqu'en haut de l'écran.	-	translate	Library/GameSettingsCard.swift:960
 Localizable	Le jeu déjà construit a été démarré.	Le jeu déjà construit a été démarré.	-	translate	System/DecisionJournalLogic.swift:87
+Localizable	Le jeu démarre tout seul à l'ouverture de l'app, sans passer par cet écran. Une fois par ouverture : quitter le jeu ramène ici sans le relancer.	Le jeu démarre tout seul à l'ouverture de l'app, sans passer par cet écran. Une fois par ouverture : quitter le jeu ramène ici sans le relancer.	-	translate	Library/GameSettingsCard.swift:1033
 Localizable	Le jeu démarre, mais rien n'indique encore une préparation de shaders.	Le jeu démarre, mais rien n'indique encore une préparation de shaders.	-	translate	App/BootOverlay.swift:190
 Localizable	Le jeu démarre.	Le jeu démarre.	-	translate	External/GameScreen.swift:332
 Localizable	Le jeu est préparé : il démarrera sans saccades de compilation.	Le jeu est préparé : il démarrera sans saccades de compilation.	-	translate	Engine/ShaderPrep.swift:818
