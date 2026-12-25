@@ -174,5 +174,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<!-- the GameSir G8+ MFi's vendor protocol: its rumble goes there, its GameController haptics never reach the motors (Pad/GameSirRumble.swift) -->
+	<key>UISupportedExternalAccessoryProtocols</key>
+	<array>
+		<string>com.xiaoji.M2boot</string>
+	</array>
 </dict>
 </plist>

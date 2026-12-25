@@ -48,6 +48,7 @@ LibHac or SSH.NET is bundled.
 | DM Sans and Outfit (`ios-app/HyperCore/Fonts/`) | SIL Open Font License 1.1 (`OFL-DMSans.txt`, `OFL-Outfit.txt`, next to the fonts) | The app's interface typefaces |
 | Manrope (`ios-app/HyperCore/Fonts/Manrope.ttf`), The Manrope Project Authors, as bundled by NX2Apple's iOS shell | SIL Open Font License 1.1 (`OFL-Manrope.txt`, next to the font) | The app's interface typeface since the NX2Apple-style redesign |
 | NX2Apple iOS shell UI (`frontend-ios/Sources/ShellUI`, <https://github.com/LNPANDY/NX2Apple>, v1.5.5) | MIT | The palette, type scale, buttons, Cover Flow deck, square-icon grid and focus dock re-created in `App/Theme.swift`, `Library/ShellLibraryKit.swift`, `Library/LibraryView.swift` and `Library/ConsoleLandscapeLibraryView.swift` |
+| XeniOS (<https://github.com/xenios-jp/XeniOS>, `src/xenia/hid/sdl/gamesir_g8_mfi_rumble_profile_ios.cc`, `ea_rumble_ios.mm`), Ben Vanik and the Xenia/XeniOS authors | BSD | The GameSir G8+ MFi rumble protocol (ExternalAccessory `com.xiaoji.M2boot`, report 0x04, 167 ms refresh) re-implemented in `Pad/GameSirRumble.swift` |
 
 What remains of `app/` is this project's own code and data, under the repository's MIT license (Copyright (c) 2026
 Absenti, see [LICENSE](LICENSE)):

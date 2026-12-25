@@ -212,6 +212,8 @@ final class GameScreenController: UIViewController {
         padTimer?.invalidate(); padTimer = nil
         let pad = Unmanaged<UIView>.fromOpaque(raw).takeRetainedValue()
         self.pad = pad
+        // the host is loaded and its rumble started (the boot, then gameapp_pad_create): a GameSir G8+ takes player 1's rumble over its own protocol
+        GameSirRumble.shared.attach()
         pad.isHidden = guideUp
         if game.superview == view {
             view.insertSubview(pad, aboveSubview: game)
