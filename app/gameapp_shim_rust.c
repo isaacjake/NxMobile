@@ -831,6 +831,17 @@ static int host_loaded(void) { return host_sym("dm_host_probe_boot") != NULL; }
 void *gameapp_pad_create(double width, double height, int *why)
 {
     if (!host_loaded()) { if (why) *why = 1; return NULL; }
+    /* Rumble: nothing started the host's Core Haptics side (haptics_apple.m) in this app, so every vibration the game sent was dropped
+       ("no output" in the DM_RUMBLE_LOG lines) and a controller never got its motors nor the phone fallback (engine-patches-next/0556).
+       The engine's own iOS front end calls it just before it makes the touch gamepad (front_ios.m, startGame): same place here. It runs
+       once (dispatch_once), sets up player 1 on the phone's Taptic Engine and lets each controller connected from now on get its motors. */
+    void (*haptics_init)(void) = (void (*)(void)) host_sym("dm_haptics_apple_init");
+    if (haptics_init != NULL) {
+        haptics_init();
+        logln("[gameapp] rumble started (dm_haptics_apple_init): controllers with motors, else the phone, get the game's vibrations");
+    } else {
+        logln("[gameapp] this host has no dm_haptics_apple_init: no rumble");
+    }
     void *(*create)(double, double) = (void *(*)(double, double)) host_sym("dm_front_pad_create");
     if (create == NULL) {
         if (why) *why = 2;
