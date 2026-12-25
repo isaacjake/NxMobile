@@ -726,6 +726,8 @@ impl DlopenBoot {
 
 type ProbeBoot = unsafe extern "C" fn(*const c_char, *const c_char, *const c_char) -> c_int;
 type SetLayer = unsafe extern "C" fn(*mut c_void);
+/// `void dm_haptics_apple_init(void)` (haptics_apple.m): starts the host's Core Haptics side once.
+type HapticsInit = unsafe extern "C" fn();
 type SetFsOps = unsafe extern "C" fn(*const c_void) -> c_int;
 type LiveHandler = unsafe extern "C" fn(
     *const c_char,
@@ -843,6 +845,22 @@ impl DlopenBoot {
             fwload::record(id);
         }
         HOST.store(h, Ordering::Release); // the managed side may now ask it for the touch gamepad
+        // Rumble, BEFORE the guest boots. The engine's own iOS front end starts its Core Haptics side before the game runs (front_ios.m, startGame); this app starts the
+        // game here, so it is done here. Started later (with the touch gamepad), a game that asks at boot whether it may vibrate (IsVibrationPermitted) is told no, keeps
+        // that answer and sends only zero strengths for the whole session: Pokkén Tournament DX did, its values all routed to the controller's motors but at 0.00.
+        // The host's rumble report (DM_RUMBLE_LOG, read at each send) goes on with it, unless the environment chose; both are put back after an in-process quit.
+        if std::env::var_os("DM_RUMBLE_LOG").is_none() {
+            crate::env::note_before_boot("DM_RUMBLE_LOG");
+            crate::sys::setenv("DM_RUMBLE_LOG", "1");
+        }
+        let haptics_init = host_symbol("dm_haptics_apple_init");
+        if haptics_init.is_null() {
+            log.line("[gameapp] this host has no dm_haptics_apple_init: no rumble");
+        } else {
+            // SAFETY: the host's `void dm_haptics_apple_init(void)`, which runs once (dispatch_once) and only sets up its own queue, observers and player 1's output.
+            unsafe { std::mem::transmute::<*mut c_void, HapticsInit>(haptics_init)() };
+            log.line("[gameapp] rumble started before the game boots (dm_haptics_apple_init): IsVibrationPermitted answers yes from the first frame");
+        }
         let mut do_reserve = RESERVE_LATER.swap(false, Ordering::SeqCst);
         if !do_reserve
             && cfg!(target_os = "ios")
