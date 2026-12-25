@@ -46,7 +46,7 @@ struct HyperCoreApp: App {
         _ = Engine.documents.path.withCString { d in
             HostSurfaceProbe.appVersion.withCString { a in DeviceCompat.hardwareModel().withCString { m in ibuilder_set_journal_context(d, a, m) } }
         }
-        // The app opens in landscape; turning the device still rotates it (App/DefaultOrientation.swift).
+        // An exported game opens in landscape unless its « Ouvrir en paysage » row is off; the app itself never asks (App/DefaultOrientation.swift).
         DefaultOrientation.install()
         // Trim DirectArchive cache under memory pressure so Jetsam doesn't kill an active session.
         NotificationCenter.default.addObserver(

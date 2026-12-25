@@ -1,14 +1,20 @@
 import UIKit
 
-/// The app opens in landscape, however the phone is held.  Info.plist cannot ask for that while portrait stays supported (iOS opens
-/// an app upright whenever it may), so the first activation of the app's own window asks its scene to turn.
+/// An exported game (`ExportedGame.isPlayer`) opens in landscape, however the phone is held; the app itself opens as iOS decides.
+/// Info.plist cannot ask for that while portrait stays supported (iOS opens an app upright whenever it may), so the first activation of
+/// the app's own window asks its scene to turn.
 /// Once per process, and only a starting point: turning the device afterwards rotates the app as before, portrait included.
 enum DefaultOrientation {
+    /// « Ouvrir en paysage » (the game settings' Commandes, exported apps only): read at the app's start
+    static let key = "open_landscape"
+    static let fallback = true
+    private static var wanted: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? fallback }
+
     private static var observer: NSObjectProtocol?
 
-    /// Called from `HyperCoreApp.init`, before any scene is active (the one-game player of an exported IPA goes through it too).
+    /// Called from `HyperCoreApp.init`, before any scene is active.
     static func install() {
-        guard observer == nil else { return }
+        guard ExportedGame.isPlayer, wanted, observer == nil else { return }
         observer = NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { note in
             // delivered on the main queue, which the compiler cannot see from here
             MainActor.assumeIsolated {

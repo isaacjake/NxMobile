@@ -887,6 +887,8 @@ struct GameSettingsCard: View {
     @AppStorage("hold_start_quit") private var holdStartQuit = true
     /// an exported app starts its game by itself when it opens (PlayerRoot, once per app start): off unless the player turns it on
     @AppStorage("auto_launch") private var autoLaunch = false
+    /// an exported app opens in landscape (App/DefaultOrientation.swift, once per app start): on unless the player turns it off
+    @AppStorage(DefaultOrientation.key) private var openLandscape = DefaultOrientation.fallback
 
     private func row(_ label: LocalizedStringKey, caption: LocalizedStringKey? = nil, key: String, fallback: String,
                      implied: (() -> Bool)? = nil, after: (() -> Void)? = nil, _ options: [(String, LocalizedStringKey)]) -> AnyView {
@@ -949,6 +951,11 @@ struct GameSettingsCard: View {
         boundRow("Maintenir Start pour quitter", caption: "Garder le bouton Start (+) d'une manette enfoncé 2 secondes quitte le jeu tout de suite, sans confirmation. Vaut pour tous les jeux.",
                  options: [("1", "Activé"), ("0", "Désactivé")],
                  selection: Binding(get: { holdStartQuit ? "1" : "0" }, set: { holdStartQuit = $0 == "1" }))
+        if ExportedGame.isPlayer {
+            boundRow("Ouvrir en paysage", caption: "Le jeu exporté s'ouvre en paysage, même si le téléphone est tenu droit. Tourner le téléphone fait toujours pivoter l'écran. S'applique à la prochaine ouverture de l'app.",
+                     options: [("1", "Activé"), ("0", "Désactivé")],
+                     selection: Binding(get: { openLandscape ? "1" : "0" }, set: { openLandscape = $0 == "1" }))
+        }
         boundRow("Bouton réglages", caption: "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux.",
                  options: [("dim", "Atténué"), ("fade", "Auto"), ("off", "Caché")], selection: $slidersButton)
         engineRow("Retour tactile", caption: "Un léger tap quand tu appuies sur un bouton à l'écran.",

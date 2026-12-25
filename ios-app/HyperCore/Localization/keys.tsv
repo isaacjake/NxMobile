@@ -1298,6 +1298,7 @@ Localizable	Le jeu démarre tout seul à l'ouverture de l'app, sans passer par c
 Localizable	Le jeu démarre, mais rien n'indique encore une préparation de shaders.	Le jeu démarre, mais rien n'indique encore une préparation de shaders.	-	translate	App/BootOverlay.swift:190
 Localizable	Le jeu démarre.	Le jeu démarre.	-	translate	External/GameScreen.swift:332
 Localizable	Le jeu est préparé : il démarrera sans saccades de compilation.	Le jeu est préparé : il démarrera sans saccades de compilation.	-	translate	Engine/ShaderPrep.swift:818
+Localizable	Le jeu exporté s'ouvre en paysage, même si le téléphone est tenu droit. Tourner le téléphone fait toujours pivoter l'écran. S'applique à la prochaine ouverture de l'app.	Le jeu exporté s'ouvre en paysage, même si le téléphone est tenu droit. Tourner le téléphone fait toujours pivoter l'écran. S'applique à la prochaine ouverture de l'app.	-	translate	Library/GameSettingsCard.swift:955
 Localizable	Le jeu montre plus de décor, à la forme choisie, au lieu du 16:9 (expérimental, selon le jeu). « Écran » prend la forme de cet iPad. Règle aussi le cadrage sur « Étirée » pour garder les bonnes proportions. Nécessite de reconstruire le jeu (étape 2).	Le jeu montre plus de décor, à la forme choisie, au lieu du 16:9 (expérimental, selon le jeu). « Écran » prend la forme de cet iPad. Règle aussi le cadrage sur « Étirée » pour garder les bonnes proportions. Nécessite de reconstruire le jeu (étape 2).	-	translate	Library/GameSettingsCard.swift
 Localizable	Le jeu n'a pas démarré	Le jeu n'a pas démarré	-	translate	App/BootOverlay.swift:181
 Localizable	Le jeu n'a pas démarré : le certificat importé (.p12) n'est pas celui qui a servi à installer l'app, ou il a expiré. Importe le même .p12 que l'app (Réglages › Certificat), rouvre l'app, puis reconstruis le jeu.	Le jeu n'a pas démarré : le certificat importé (.p12) n'est pas celui qui a servi à installer l'app, ou il a expiré. Importe le même .p12 que l'app (Réglages › Certificat), rouvre l'app, puis reconstruis le jeu.	-	translate	System/CrashDoctor.swift:66
@@ -1603,6 +1604,7 @@ Localizable	Ouvrir Fichiers	Ouvrir Fichiers	-	translate	Build/BuildView.swift:78
 Localizable	Ouvrir Games dans Fichiers	Ouvrir Games dans Fichiers	-	translate	Settings/SettingsView.swift:216
 Localizable	Ouvrir Transferts	Ouvrir Transferts	-	translate	App/RootView.swift:851
 Localizable	Ouvrir dans Fichiers	Ouvrir dans Fichiers	-	translate	Settings/MemorylessCard.swift:205
+Localizable	Ouvrir en paysage	Ouvrir en paysage	-	translate	Library/GameSettingsCard.swift:955
 Localizable	Ouvrir le dossier Games (aucune copie)	Ouvrir le dossier Games (aucune copie)	-	translate	Build/BuildView.swift:65; Library/LibraryView.swift:144
 Localizable	Ouvrir le dossier dans Fichiers	Ouvrir le dossier dans Fichiers	-	translate	Build/PlayerView.swift:443
 Localizable	Ouvrir le log de build	Ouvrir le log de build	-	translate	Build/BuildScreen.swift:444
