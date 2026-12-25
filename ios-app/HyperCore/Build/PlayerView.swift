@@ -1195,14 +1195,16 @@ private struct PlayerGameBarOverlay: View {
             showApplyAndQuit: showApplyAndQuit
         )
         let active = gamepad.state.isOpen && gamepad.state.focusedItem(caps: caps) == item
+        // no outline: the focused row gets a faint fill, so a controller still shows where it is
+        let fill: Color = active ? Color.white.opacity(0.07) : Color.clear
         return Group {
             if capsule {
-                Capsule().strokeBorder(active ? Theme.accent : Color.clear, lineWidth: 2)
+                Capsule().fill(fill)
             } else {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(active ? Theme.accent : Color.clear, lineWidth: 2)
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill)
             }
         }
+        .allowsHitTesting(false)
     }
 
     private func syncGamepadTab() {
