@@ -8,8 +8,8 @@ use crate::macho::{
 use crate::source::{FileSource, Source};
 use crate::{
     CD_FIXED, CD_VERSION, CS_ADHOC, CS_EXECSEG_MAIN_BINARY, CSMAGIC_CODEDIRECTORY,
-    CSMAGIC_EMBEDDED_ENTITLEMENTS, CSMAGIC_EMBEDDED_SIGNATURE, CSSLOT_ENTITLEMENTS,
-    HASH_TYPE_SHA256, PAGE, PAGE_LOG2,
+    CSMAGIC_EMBEDDED_DER_ENTITLEMENTS, CSMAGIC_EMBEDDED_ENTITLEMENTS, CSMAGIC_EMBEDDED_SIGNATURE,
+    CSSLOT_DER_ENTITLEMENTS, CSSLOT_ENTITLEMENTS, HASH_TYPE_SHA256, PAGE, PAGE_LOG2,
 };
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
@@ -193,12 +193,15 @@ pub fn plan<S: Source + ?Sized>(
 /// the default binds nothing: [`plan_with`] is `plan_bound` with `Binding::default()`, byte for byte.
 ///
 /// The hashes go in the CodeDirectory's *special slots* (index counted back from the first code slot): -1 the bundle's
-/// `Info.plist`, -3 its `_CodeSignature/CodeResources`, -5 the entitlements blob (which is also embedded in the SuperBlob).
+/// `Info.plist`, -3 its `_CodeSignature/CodeResources`, -5 the entitlements blob and -7 its DER form (both also embedded in the SuperBlob).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Binding<'a> {
     /// The entitlements as an XML property list (what `ldid -S` / `codesign --entitlements` take). Embedded as a
     /// `0xFADE7171` blob in slot 5 of the SuperBlob and hashed into special slot -5.
     pub entitlements: Option<&'a [u8]>,
+    /// The same entitlements in Apple's DER form. Embedded as a `0xFADE7172` blob in slot 7 and hashed into special slot -7. iOS 15 and
+    /// later need it beside the XML; ignored without `entitlements`.
+    pub entitlements_der: Option<&'a [u8]>,
     /// The exact bytes of the bundle's `Info.plist` (special slot -1).
     pub info_plist: Option<&'a [u8]>,
     /// The exact bytes of the bundle's `_CodeSignature/CodeResources` (special slot -3).
@@ -278,14 +281,23 @@ pub fn plan_bound<S: Source + ?Sized>(
     let code_limit = align(base_len, 16);
     let n_code = code_limit.div_ceil(PAGE as u64) as usize;
     // Special slots: the highest one used decides how many (they are laid out -n .. -1 before the code slots).
-    let ents_blob: Option<Vec<u8>> = bind.entitlements.map(|e| {
+    let wrap = |magic: u32, e: &[u8]| {
         let mut b = Vec::with_capacity(8 + e.len());
-        b.extend_from_slice(&CSMAGIC_EMBEDDED_ENTITLEMENTS.to_be_bytes());
+        b.extend_from_slice(&magic.to_be_bytes());
         b.extend_from_slice(&((8 + e.len()) as u32).to_be_bytes());
         b.extend_from_slice(e);
         b
-    });
-    let n_special: usize = if ents_blob.is_some() {
+    };
+    let ents_blob: Option<Vec<u8>> = bind
+        .entitlements
+        .map(|e| wrap(CSMAGIC_EMBEDDED_ENTITLEMENTS, e));
+    let der_blob: Option<Vec<u8>> = bind
+        .entitlements
+        .and(bind.entitlements_der)
+        .map(|e| wrap(CSMAGIC_EMBEDDED_DER_ENTITLEMENTS, e));
+    let n_special: usize = if der_blob.is_some() {
+        7
+    } else if ents_blob.is_some() {
         5
     } else if bind.code_resources.is_some() {
         3
@@ -295,12 +307,14 @@ pub fn plan_bound<S: Source + ?Sized>(
         0
     };
     let cd_len = CD_FIXED + name_b.len() + (n_special + n_code) * 32;
-    let n_entries = 1 + usize::from(ents_blob.is_some());
+    let n_entries = 1 + usize::from(ents_blob.is_some()) + usize::from(der_blob.is_some());
     let cd_off = 12 + 8 * n_entries; // the index is one (type, offset) pair per blob
     let ents_off = (cd_off + cd_len + 3) & !3;
-    let super_inner = match &ents_blob {
-        Some(b) => ents_off + b.len(),
-        None => cd_off + cd_len,
+    let der_off = (ents_off + ents_blob.as_ref().map_or(0, Vec::len) + 3) & !3;
+    let super_inner = match (&ents_blob, &der_blob) {
+        (_, Some(d)) => der_off + d.len(),
+        (Some(b), None) => ents_off + b.len(),
+        (None, None) => cd_off + cd_len,
     }; // the SuperBlob's own length field (ld writes it unpadded)
     let super_len = align(super_inner as u64, 8); // the LC datasize is 8-aligned
     let to_u32 = |v: u64, what: &str| -> Result<u32, Error> {
@@ -387,6 +401,9 @@ pub fn plan_bound<S: Source + ?Sized>(
     if let Some(b) = &ents_blob {
         put_special(5, b);
     }
+    if let Some(b) = &der_blob {
+        put_special(7, b);
+    }
     let hash_off = CD_FIXED + name_b.len() + n_special * 32;
     let hashes = hash_pages(src, &header, base_len, code_limit, n_code)?;
     cd[hash_off..hash_off + hashes.len()].copy_from_slice(&hashes);
@@ -402,6 +419,11 @@ pub fn plan_bound<S: Source + ?Sized>(
         blob[20..24].copy_from_slice(&CSSLOT_ENTITLEMENTS.to_be_bytes());
         blob[24..28].copy_from_slice(&(ents_off as u32).to_be_bytes());
         blob[ents_off..ents_off + b.len()].copy_from_slice(b);
+    }
+    if let Some(b) = &der_blob {
+        blob[28..32].copy_from_slice(&CSSLOT_DER_ENTITLEMENTS.to_be_bytes());
+        blob[32..36].copy_from_slice(&(der_off as u32).to_be_bytes());
+        blob[der_off..der_off + b.len()].copy_from_slice(b);
     }
     blob[cd_off..cd_off + cd_len].copy_from_slice(&cd);
 
@@ -523,7 +545,7 @@ pub fn verify_source<S: Source + ?Sized>(src: &S) -> Result<VerifyInfo, Error> {
     if blob.len() < 12 + 8 * count as usize {
         return fmt_err("bad SuperBlob (no index entry)");
     }
-    // the CodeDirectory is the entry of type 0 (an entitlements blob, type 5, may follow it)
+    // the CodeDirectory is the entry of type 0 (the entitlements blobs, types 5 and 7, may follow it)
     let Some(o) = (0..count as usize)
         .find(|i| be(&blob, 12 + 8 * i) == 0)
         .map(|i| be(&blob, 16 + 8 * i) as usize)

@@ -39,6 +39,10 @@ pub const CSMAGIC_CODEDIRECTORY: u32 = 0xFADE_0C02;
 /// The entitlements blob (an XML property list) of a SuperBlob, slot [`CSSLOT_ENTITLEMENTS`].
 pub const CSMAGIC_EMBEDDED_ENTITLEMENTS: u32 = 0xFADE_7171;
 pub const CSSLOT_ENTITLEMENTS: u32 = 5;
+/// The same entitlements in DER, slot [`CSSLOT_DER_ENTITLEMENTS`]. iOS 15 and later refuse to start an executable that has the XML
+/// blob alone (« Needs to Be Updated: the developer of this app needs to update it to work with this version of iOS »).
+pub const CSMAGIC_EMBEDDED_DER_ENTITLEMENTS: u32 = 0xFADE_7172;
+pub const CSSLOT_DER_ENTITLEMENTS: u32 = 7;
 /// CodeDirectory `execSegFlags` of an executable's main binary (`CS_EXECSEG_MAIN_BINARY`).
 pub const CS_EXECSEG_MAIN_BINARY: u64 = 0x1;
 /// CodeDirectory version written (supports scatter, team, codeLimit64 and the exec segment fields).

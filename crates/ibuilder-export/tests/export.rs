@@ -308,7 +308,7 @@ fn adhoc_signatures_are_valid_and_bound() {
     let exe = z.read(&format!("{APP}HyperCore"));
     let (nspecial, ident, specials) = code_directory(&exe);
     assert_eq!(ident, "dev.ibuildernx.game.0100dfa027504000");
-    assert_eq!(nspecial, 5);
+    assert_eq!(nspecial, 7);
     let info = z.read(&format!("{APP}Info.plist"));
     assert_eq!(
         specials[0][..],
@@ -339,6 +339,18 @@ fn adhoc_signatures_are_valid_and_bound() {
         specials[4][..],
         Sha256::digest(&blob)[..],
         "slot -5 is the entitlements blob"
+    );
+    // slot -7: the DER form, without which iOS 15 and later do not start the app
+    let magic = 0xFADE_7172u32.to_be_bytes();
+    let at = exe
+        .windows(4)
+        .rposition(|w| w == magic)
+        .expect("a DER entitlements blob");
+    let len = be32(&exe, at + 4) as usize;
+    assert_eq!(
+        specials[6][..],
+        Sha256::digest(&exe[at..at + len])[..],
+        "slot -7 is the DER entitlements blob"
     );
     // exec segment fields: the main binary flag
     let cd_has_main_flag = {
@@ -628,7 +640,7 @@ fn identity_signing_receives_rewritten_framework_plist_and_seals_whole_bundle() 
     let err = run(&request(&f2, Romfs::Reference), &Signing::Identity(&cap2)).unwrap_err();
     assert!(matches!(&err, Error::Sign { .. }), "{err}");
     assert!(
-        err.to_string().contains("CodeResources") && err.to_string().contains("sceau"),
+        err.to_string().contains("CodeResources") && err.to_string().contains("seal"),
         "missing seal must fail explicitly: {err}"
     );
     let left: Vec<_> = fs::read_dir(&f2.out).unwrap().collect();
@@ -687,7 +699,7 @@ fn refusals() {
     let f = fixture("nofw", "sparse");
     fs::remove_dir_all(f.docs.join("DmGameProbe.framework")).unwrap();
     let e = plan(&request(&f, Romfs::Reference)).err().unwrap();
-    assert!(e.to_string().contains("construisez le jeu"), "{e}");
+    assert!(e.to_string().contains("build the game"), "{e}");
     // a descriptor image without its sidecar
     let f = fixture("nosidecar", "sparse");
     fs::remove_file(f.docs.join("extract/RomFS.img.src")).unwrap();

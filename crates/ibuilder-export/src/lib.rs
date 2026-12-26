@@ -85,12 +85,12 @@ impl fmt::Display for Error {
                 f.write_str(s)
             }
             Error::Io(what, e) => write!(f, "{what}: {e}"),
-            Error::Sign { file, why } => write!(f, "signature de {file} : {why}"),
+            Error::Sign { file, why } => write!(f, "signing {file}: {why}"),
             Error::Space { need, free } => write!(
                 f,
-                "espace insuffisant : l'export demande environ {need} octets, {free} sont libres"
+                "not enough space: the export needs about {need} bytes, {free} are free"
             ),
-            Error::Cancelled => f.write_str("export annulé"),
+            Error::Cancelled => f.write_str("export canceled"),
         }
     }
 }
@@ -416,8 +416,8 @@ pub fn sparse_aoc_images(docs: &Path, tid: &str) -> Result<Vec<PathBuf>> {
 fn walk(root: &Path) -> Result<Vec<(String, PathBuf, fs::Metadata)>> {
     fn rec(dir: &Path, rel: &str, out: &mut Vec<(String, PathBuf, fs::Metadata)>) -> Result<()> {
         let mut names = Vec::new();
-        for entry in fs::read_dir(dir).map_err(io_err(format!("lecture de {}", dir.display())))? {
-            let e = entry.map_err(io_err(format!("lecture de {}", dir.display())))?;
+        for entry in fs::read_dir(dir).map_err(io_err(format!("reading {}", dir.display())))? {
+            let e = entry.map_err(io_err(format!("reading {}", dir.display())))?;
             names.push(e.file_name());
         }
         names.sort();
@@ -429,7 +429,7 @@ fn walk(root: &Path) -> Result<Vec<(String, PathBuf, fs::Metadata)>> {
                 format!("{rel}/{}", n.to_string_lossy())
             };
             let md =
-                fs::symlink_metadata(&p).map_err(io_err(format!("lecture de {}", p.display())))?;
+                fs::symlink_metadata(&p).map_err(io_err(format!("reading {}", p.display())))?;
             if md.is_dir() {
                 rec(&p, &r, out)?;
             } else {
@@ -444,7 +444,7 @@ fn walk(root: &Path) -> Result<Vec<(String, PathBuf, fs::Metadata)>> {
 }
 
 fn read_plist(p: &Path) -> Result<Value> {
-    let b = fs::read(p).map_err(io_err(format!("lecture de {}", p.display())))?;
+    let b = fs::read(p).map_err(io_err(format!("reading {}", p.display())))?;
     Value::parse(&b).map_err(|e| Error::Plist(format!("{}: {e}", p.display())))
 }
 
@@ -462,7 +462,7 @@ fn pack_relative(pack: &Path, docs: &Path) -> Result<String> {
         .strip_prefix(docs)
         .map_err(|_| {
             Error::Unsupported(format!(
-                "la bibliothèque de shaders {} n'est pas dans Documents",
+                "the shader library {} is not in Documents",
                 pack.display()
             ))
         })?
@@ -631,13 +631,13 @@ fn stamp_matches(stamp: &str, bundle: &Path, expected: Option<&str>) -> Result<(
     } else {
         let id = |fw: &str, build: &str| {
             if fw.is_empty() {
-                format!("build {}", if build.is_empty() { "inconnu" } else { build })
+                format!("build {}", if build.is_empty() { "unknown" } else { build })
             } else {
                 format!("framework {fw}")
             }
         };
         Err(Error::Stale(format!(
-            "le jeu a été construit par une autre version de l'app ({}, cette app : {}) : reconstruisez-le avant de l'exporter",
+            "the game was built by another version of the app ({}, this app: {}): rebuild it before exporting it",
             id(&have_fw, &have_build),
             id(&want_fw, &want_build)
         )))
@@ -675,6 +675,38 @@ fn filtered_entitlements(raw: Option<Vec<u8>>, mask: Option<u32>) -> Vec<u8> {
     out.to_xml()
 }
 
+/// The entitlements property list in the DER form iOS 15 and later require beside the XML: `[APPLICATION 16] { INTEGER 1, [16] { SEQUENCE {
+/// UTF8String key, value } ... } }`, keys in byte order. The kept entitlements ([`KEPT_ENTITLEMENTS`]) are booleans: any other value gives `None`.
+fn der_entitlements(xml: &[u8]) -> Option<Vec<u8>> {
+    fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        match body.len() {
+            n @ 0..=0x7F => out.push(n as u8),
+            n @ 0x80..=0xFF => out.extend([0x81, n as u8]),
+            n => out.extend([0x82, (n >> 8) as u8, n as u8]),
+        }
+        out.extend_from_slice(body);
+        out
+    }
+    let Ok(Value::Dict(mut items)) = Value::parse(xml) else {
+        return None;
+    };
+    items.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+    let mut dict = Vec::new();
+    for (k, v) in &items {
+        let Value::Bool(on) = v else { return None };
+        let mut pair = tlv(0x0C, k.as_bytes());
+        pair.extend(tlv(0x01, &[if *on { 0xFF } else { 0 }]));
+        dict.extend(tlv(0x30, &pair));
+    }
+    if dict.len() > 0xFF00 {
+        return None;
+    }
+    let mut body = vec![0x02, 0x01, 0x01];
+    body.extend(tlv(0xB0, &dict));
+    Some(tlv(0x70, &body))
+}
+
 fn is_valid_title_id(tid: &str) -> bool {
     tid.len() == 16 && tid.bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -684,7 +716,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     let tid = req.title_id;
     if !is_valid_title_id(tid) {
         return Err(Error::Unsupported(format!(
-            "title_id invalide : {tid:?} (16 chiffres hexadécimaux attendus)"
+            "invalid title_id: {tid:?} (16 hexadecimal digits expected)"
         )));
     }
     let need = |p: PathBuf, what: &str| -> Result<PathBuf> {
@@ -692,17 +724,17 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             Ok(p)
         } else {
             Err(Error::Missing(format!(
-                "{what} est absent ({}) : construisez le jeu, puis exportez-le",
+                "{what} is missing ({}): build the game, then export it",
                 p.display()
             )))
         }
     };
-    let src_info_path = need(req.app_bundle.join("Info.plist"), "l'Info.plist de l'app")?;
+    let src_info_path = need(req.app_bundle.join("Info.plist"), "the app's Info.plist")?;
     let src_info = read_plist(&src_info_path)?;
     let exe_name = src_info
         .get("CFBundleExecutable")
         .and_then(Value::as_str)
-        .ok_or_else(|| Error::Plist("l'Info.plist de l'app n'a pas de CFBundleExecutable".into()))?
+        .ok_or_else(|| Error::Plist("the app's Info.plist has no CFBundleExecutable".into()))?
         .to_string();
     let name = safe_name(req.game_name, tid);
     let bundle_id = req
@@ -748,7 +780,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         }
         let name = format!("{prefix}{rel}");
         if md.file_type().is_symlink() {
-            let t = fs::read_link(&path).map_err(io_err(format!("lien {}", path.display())))?;
+            let t = fs::read_link(&path).map_err(io_err(format!("link {}", path.display())))?;
             entries.push(Entry {
                 name,
                 mode: 0o120755,
@@ -766,7 +798,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             add_bytes(&mut entries, name, bytes);
             continue;
         }
-        let kind = macho::kind(&path).map_err(io_err(format!("lecture de {}", path.display())))?;
+        let kind = macho::kind(&path).map_err(io_err(format!("reading {}", path.display())))?;
         let mode = 0o100000 | (md.permissions_mode() & 0o777);
         let thin = if kind == macho::Kind::Other {
             macho::arm64_slice(&path)
@@ -781,7 +813,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         match kind {
             macho::Kind::Other => {
                 return Err(Error::Unsupported(format!(
-                    "{rel} est un binaire 32 bits ou sans tranche arm64 : l'export ne sait pas le signer"
+                    "{rel} is a 32-bit binary or has no arm64 slice: the export cannot sign it"
                 )));
             }
             macho::Kind::Thin64 { .. } => {
@@ -831,7 +863,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     let main_exe = format!("{prefix}{exe_name}");
     if !entries.iter().any(|e| e.name == main_exe) {
         return Err(Error::Missing(format!(
-            "l'exécutable {exe_name} n'est pas dans {}",
+            "the executable {exe_name} is not in {}",
             req.app_bundle.display()
         )));
     }
@@ -840,17 +872,17 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         filtered_entitlements(macho::entitlements_of(&main_path), req.entitlement_mask);
 
     // -- the game's framework (Frameworks/DmGameProbe.framework)
-    let fw_src = need(docs.join("DmGameProbe.framework"), "le framework construit")?;
+    let fw_src = need(docs.join("DmGameProbe.framework"), "the built framework")?;
     let fw_exe = need(
         fw_src.join("DmGameProbe"),
-        "l'exécutable DmGameProbe du framework",
+        "the framework's DmGameProbe executable",
     )?;
     let md = fs::metadata(&fw_exe).map_err(io_err("DmGameProbe"))?;
     match macho::kind(&fw_exe).map_err(io_err("DmGameProbe"))? {
         macho::Kind::Thin64 { .. } => {}
         _ => {
             return Err(Error::Unsupported(
-                "DmGameProbe n'est pas un Mach-O arm64 64 bits".into(),
+                "DmGameProbe is not a 64-bit arm64 Mach-O".into(),
             ));
         }
     }
@@ -876,7 +908,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             continue;
         }
         if md.file_type().is_symlink() {
-            let t = fs::read_link(&path).map_err(io_err(format!("lien {}", path.display())))?;
+            let t = fs::read_link(&path).map_err(io_err(format!("link {}", path.display())))?;
             entries.push(Entry {
                 name: format!("{fw_name}{rel}"),
                 mode: 0o120755,
@@ -899,7 +931,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     // -- the framework stamp: this app built it, and it is signed for a player (no more "export only")
     let stamp_path = need(
         docs.join("gameapp.framework"),
-        "le tampon du framework (gameapp.framework)",
+        "the framework's stamp (gameapp.framework)",
     )?;
     let stamp = fs::read_to_string(&stamp_path).map_err(io_err("gameapp.framework"))?;
     stamp_matches(&stamp, req.app_bundle, req.expected_framework_id)?;
@@ -946,7 +978,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     );
 
     // -- small files seeded into Documents
-    let profile = need(docs.join("profile.tsv"), "le profil du jeu (profile.tsv)")?;
+    let profile = need(docs.join("profile.tsv"), "the game's profile (profile.tsv)")?;
     let md = fs::metadata(&profile).map_err(io_err("profile.tsv"))?;
     sizes.game += md.len();
     entries.push(Entry {
@@ -960,7 +992,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     if derived.is_dir() {
         for (rel, path, md) in walk(&derived)? {
             if md.file_type().is_symlink() {
-                let t = fs::read_link(&path).map_err(io_err(format!("lien {}", path.display())))?;
+                let t = fs::read_link(&path).map_err(io_err(format!("link {}", path.display())))?;
                 entries.push(Entry {
                     name: format!("{g}documents/profile-derived/{tid}/{rel}"),
                     mode: 0o120755,
@@ -1056,11 +1088,11 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     // -- the rewritten modules
     let flat = need(
         docs.join("extract").join("flat"),
-        "les modules réécrits (extract/flat)",
+        "the rewritten modules (extract/flat)",
     )?;
     for (rel, path, md) in walk(&flat)? {
         if md.file_type().is_symlink() {
-            let t = fs::read_link(&path).map_err(io_err(format!("lien {}", path.display())))?;
+            let t = fs::read_link(&path).map_err(io_err(format!("link {}", path.display())))?;
             entries.push(Entry {
                 name: format!("{g}extract/flat/{rel}"),
                 mode: 0o120755,
@@ -1096,10 +1128,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
     let mut shader_rows: Option<usize> = None;
     let pack_rel;
     if req.include_shaders {
-        let pack = need(
-            req.shader_pack.to_path_buf(),
-            "la bibliothèque de shaders du jeu",
-        )?;
+        let pack = need(req.shader_pack.to_path_buf(), "the game's shader library")?;
         pack_rel = pack_relative(&pack, docs)?;
         let mut pack_files = 0usize;
         for (rel, path, md) in walk(&pack)? {
@@ -1118,7 +1147,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         }
         if pack_files == 0 {
             return Err(Error::Missing(format!(
-                "la bibliothèque de shaders {} est vide : construisez le jeu",
+                "the shader library {} is empty: build the game",
                 pack.display()
             )));
         }
@@ -1155,13 +1184,13 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                 });
             }
         }
-        warnings.push("export sans les shaders : la bibliothèque de shaders n'est pas dans l'IPA ; l'app exportée a besoin du fichier <identifiant>.shaders.tar fait par iBuilderNX (Fichiers › Sur mon iPhone › cette app) avant de jouer".into());
+        warnings.push("export without shaders: the shader library is not in the IPA; the exported app needs the <identifier>.shaders.tar file made by iBuilderNX (Files › On My iPhone › this app) before you can play".into());
     }
 
     // -- the game's files
     let img = need(
         docs.join("extract").join("RomFS.img"),
-        "les fichiers du jeu (extract/RomFS.img)",
+        "the game's files (extract/RomFS.img)",
     )?;
     let img_md = fs::metadata(&img).map_err(io_err("RomFS.img"))?;
     let mut magic = [0u8; 8];
@@ -1181,17 +1210,17 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                 use std::io::Read;
                 File::open(full)
                     .and_then(|mut f| f.read_exact(&mut m))
-                    .map_err(io_err("image complète"))?;
+                    .map_err(io_err("complete image"))?;
             }
             if &m != b"DMROMFS1" {
                 return Err(Error::Unsupported(format!(
-                    "{} n'est pas une image DMROMFS1 complète",
+                    "{} is not a complete DMROMFS1 image",
                     full.display()
                 )));
             }
             Some(
                 fs::metadata(full)
-                    .map_err(io_err(format!("image complète {}", full.display())))?
+                    .map_err(io_err(format!("complete image {}", full.display())))?
                     .len(),
             )
         }
@@ -1203,7 +1232,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
         sizes.romfs_omitted = omitted;
         romfs_kv.push(("romfs".into(), "absent".into()));
         romfs_kv.push(("romfs_omitted_bytes".into(), omitted.to_string()));
-        warnings.push("export sans RomFS.img : les fichiers du jeu ne sont pas dans l'IPA ; placez RomFS.img dans Fichiers › Sur mon iPhone › cette app (ou extract/RomFS.img) avant de jouer".into());
+        warnings.push("export without RomFS.img: the game's files are not in the IPA; put RomFS.img in Files › On My iPhone › this app (or extract/RomFS.img) before playing".into());
     } else {
         let effective_romfs = if req.include_romfs {
             &req.romfs
@@ -1224,17 +1253,17 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             }
             (b"DMROMFS2", Romfs::Full(full)) => {
                 let fm = fs::metadata(full)
-                    .map_err(io_err(format!("image complète {}", full.display())))?;
+                    .map_err(io_err(format!("complete image {}", full.display())))?;
                 let mut m = [0u8; 8];
                 {
                     use std::io::Read;
                     File::open(full)
                         .and_then(|mut f| f.read_exact(&mut m))
-                        .map_err(io_err("image complète"))?;
+                        .map_err(io_err("complete image"))?;
                 }
                 if &m != b"DMROMFS1" {
                     return Err(Error::Unsupported(format!(
-                        "{} n'est pas une image DMROMFS1 complète",
+                        "{} is not a complete DMROMFS1 image",
                         full.display()
                     )));
                 }
@@ -1251,7 +1280,7 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
             (b"DMROMFS2", Romfs::Reference) => {
                 let sidecar = need(
                     docs.join("extract").join("RomFS.img.src"),
-                    "le descripteur DirectArchive (RomFS.img.src)",
+                    "the DirectArchive descriptor (RomFS.img.src)",
                 )?;
                 let (piece, total_len, idx_off) = pack_sparse_dmromfs2(&img, img_md.len())?;
                 sizes.romfs = piece.len() as u64;
@@ -1270,17 +1299,25 @@ pub fn plan(req: &Request<'_>) -> Result<Plan> {
                 });
                 if !req.containers.is_empty() {
                     warnings.push(format!(
-                        "le jeu n'est pas dans l'IPA : placez {} dans les Documents de l'app exportée{}",
+                        "the game is not in the IPA: put {} in the exported app's Documents{}",
                         req.containers.join(", "),
-                        if req.containers.iter().any(|c| !c.to_ascii_lowercase().ends_with(".nup")) { " (et prod.keys)" } else { "" }
+                        if req
+                            .containers
+                            .iter()
+                            .any(|c| !c.to_ascii_lowercase().ends_with(".nup"))
+                        {
+                            " (and prod.keys)"
+                        } else {
+                            ""
+                        }
                     ));
                 } else {
-                    warnings.push("le jeu n'est pas dans l'IPA : placez son conteneur (et prod.keys pour un .nsp/.xci) dans les Documents de l'app exportée".into());
+                    warnings.push("the game is not in the IPA: put its container (and prod.keys for an .nsp/.xci) in the exported app's Documents".into());
                 }
             }
             _ => {
                 return Err(Error::Unsupported(
-                    "extract/RomFS.img n'est ni DMROMFS1 ni DMROMFS2".into(),
+                    "extract/RomFS.img is neither DMROMFS1 nor DMROMFS2".into(),
                 ));
             }
         }
@@ -1479,7 +1516,7 @@ fn sign_all(
             .map(|n| n.to_os_string())
             .unwrap_or_default();
         let dst = dir.join(&file_name);
-        let what = format!("copie de {} pour la signature", orig.display());
+        let what = format!("copy of {} for signing", orig.display());
         match thin {
             None => {
                 fs::copy(orig, &dst).map_err(io_err(what))?;
@@ -1553,25 +1590,25 @@ fn stage_plan_entry(
     staged: &std::collections::HashMap<usize, PathBuf>,
 ) -> Result<()> {
     if let Some(p) = dst.parent() {
-        fs::create_dir_all(p).map_err(io_err("préparation du bundle pour signature"))?;
+        fs::create_dir_all(p).map_err(io_err("preparing the bundle for signing"))?;
     }
     match &e.src {
-        Src::Bytes(b) => fs::write(dst, b).map_err(io_err("écriture du bundle pour signature"))?,
-        Src::File(p) => link_or_copy(p, dst).map_err(io_err("copie du bundle pour signature"))?,
+        Src::Bytes(b) => fs::write(dst, b).map_err(io_err("writing the bundle for signing"))?,
+        Src::File(p) => link_or_copy(p, dst).map_err(io_err("copying the bundle for signing"))?,
         Src::Link(target) => {
             if dst.symlink_metadata().is_ok() {
                 let _ = fs::remove_file(dst);
             }
             #[cfg(unix)]
             std::os::unix::fs::symlink(target, dst)
-                .map_err(io_err("lien symbolique du bundle pour signature"))?;
+                .map_err(io_err("symbolic link of the bundle for signing"))?;
             #[cfg(not(unix))]
             fs::write(dst, target.as_bytes())
-                .map_err(io_err("lien symbolique du bundle pour signature"))?;
+                .map_err(io_err("symbolic link of the bundle for signing"))?;
         }
         Src::Macho { .. } => {
             if let Some(p) = staged.get(&idx) {
-                link_or_copy(p, dst).map_err(io_err("binaire signé pour signature"))?;
+                link_or_copy(p, dst).map_err(io_err("signed binary for signing"))?;
             }
         }
     }
@@ -1610,6 +1647,7 @@ fn sign_one(
             };
             let mut bind = ibuilder_sign::Binding::default();
             let resources;
+            let der;
             if *role == Role::Main {
                 bind.main_binary = true;
                 bind.entitlements = if plan.entitlements.is_empty() {
@@ -1617,6 +1655,8 @@ fn sign_one(
                 } else {
                     Some(&plan.entitlements)
                 };
+                der = bind.entitlements.and_then(der_entitlements);
+                bind.entitlements_der = der.as_deref();
                 bind.info_plist = Some(&plan.info_plist);
                 resources = build_seal(plan, staged, extra_seals, cancelled)?;
                 bind.code_resources = Some(&resources);
@@ -1657,9 +1697,9 @@ fn sign_one(
                     if let Some(rel) = seal_name.strip_prefix(&plan.app_prefix) {
                         let dst = dir.join(rel);
                         if let Some(p) = dst.parent() {
-                            fs::create_dir_all(p).map_err(io_err("sceau de framework"))?;
+                            fs::create_dir_all(p).map_err(io_err("framework seal"))?;
                         }
-                        fs::write(&dst, seal_bytes).map_err(io_err("sceau de framework"))?;
+                        fs::write(&dst, seal_bytes).map_err(io_err("framework seal"))?;
                     }
                 }
                 if cancelled() {
@@ -1684,7 +1724,7 @@ fn sign_one(
                     Ok(bytes) if !bytes.is_empty() => bytes,
                     _ => {
                         return Err(fail(
-                            "le signeur n'a pas écrit de sceau _CodeSignature/CodeResources".into(),
+                            "the signer did not write a _CodeSignature/CodeResources seal".into(),
                         ));
                     }
                 };
@@ -1721,7 +1761,7 @@ fn sign_one(
                         .filter(|p| p.is_file())
                     {
                         fs::copy(p, dir.join("Info.plist"))
-                            .map_err(io_err("Info.plist du framework"))?;
+                            .map_err(io_err("the framework's Info.plist"))?;
                     }
                 }
                 let rep = signer
@@ -1767,7 +1807,7 @@ fn sign_one(
 fn copy_outcome<T>(res: io::Result<T>, cancelled: &dyn Fn() -> bool, name: &str) -> Result<T> {
     match res {
         Err(e) if e.kind() == io::ErrorKind::Interrupted && cancelled() => Err(Error::Cancelled),
-        r => r.map_err(io_err(format!("écriture de {name}"))),
+        r => r.map_err(io_err(format!("writing {name}"))),
     }
 }
 
@@ -1814,7 +1854,7 @@ fn build_seal(
         if e.kind() == io::ErrorKind::Interrupted && cancelled() {
             Error::Cancelled
         } else {
-            io_err("sceau des ressources")(e)
+            io_err("resource seal")(e)
         }
     })
 }
@@ -1829,7 +1869,7 @@ pub fn export(
 ) -> Result<Report> {
     let mut plan = plan(req)?;
     fs::create_dir_all(req.out_dir)
-        .map_err(io_err(format!("création de {}", req.out_dir.display())))?;
+        .map_err(io_err(format!("creating {}", req.out_dir.display())))?;
     if let Some(free) = req.free_bytes {
         let need = plan.bytes_needed() + (64 << 20);
         if free < need {
@@ -1863,7 +1903,7 @@ pub fn export(
         sign_all(&plan, signing, &scratch.0, progress, cancelled)?;
     let mut signed_report = Vec::new();
     for (i, staged_path, ident, mode) in &signed {
-        let md = fs::metadata(staged_path).map_err(io_err("binaire signé"))?;
+        let md = fs::metadata(staged_path).map_err(io_err("signed binary"))?;
         let e = &mut plan.entries[*i];
         e.size = md.len();
         signed_report.push((e.name.clone(), ident.clone(), mode.clone()));
@@ -1894,7 +1934,7 @@ pub fn export(
 
     let total: u64 = plan.entries.iter().map(|e| e.size).sum();
     let part = PathBuf::from(format!("{}.part", plan.ipa.display()));
-    let file = File::create(&part).map_err(io_err(format!("création de {}", part.display())))?;
+    let file = File::create(&part).map_err(io_err(format!("creating {}", part.display())))?;
     let result = (|| -> Result<u64> {
         let mut z =
             zip::ZipWriter::new(BufWriter::with_capacity(1 << 20, file)).with_cancel(cancelled);
@@ -1929,7 +1969,7 @@ pub fn export(
                 return Err(Error::Cancelled);
             }
             let e = &plan.entries[i];
-            ensure_dirs(&mut z, &e.name).map_err(io_err("écriture de l'IPA"))?;
+            ensure_dirs(&mut z, &e.name).map_err(io_err("writing the IPA"))?;
             let mut tick = |n: u64| {
                 done += n;
                 progress(Progress {
@@ -2004,7 +2044,7 @@ pub fn export(
             // `rename` replaces an earlier `.ipa` atomically (no remove first: a failure then left neither); a failed rename takes the `.part` with it
             if let Err(e) = fs::rename(&part, &plan.ipa) {
                 let _ = fs::remove_file(&part);
-                return Err(Error::Io("renommage de l'IPA".into(), e));
+                return Err(Error::Io("renaming the IPA".into(), e));
             }
             Ok(Report {
                 ipa: plan.ipa.clone(),
@@ -2026,7 +2066,7 @@ pub fn export(
 
 impl From<io::Error> for Error {
     fn from(e: io::Error) -> Self {
-        Error::Io("entrée/sortie".into(), e)
+        Error::Io("input/output".into(), e)
     }
 }
 
@@ -2053,7 +2093,7 @@ fn pack_sparse_dmromfs2(img: &Path, img_len: u64) -> Result<(Vec<u8>, u64, u64)>
     let idx_len = u64::from_le_bytes(head[16..24].try_into().unwrap());
     if idx_off.checked_add(idx_len) != Some(img_len) || idx_len > 1 << 30 {
         return Err(Error::Unsupported(format!(
-            "l'index de {name} ({idx_off}+{idx_len}) ne finit pas à la fin du fichier ({img_len} octets) : image coupée"
+            "the index of {name} ({idx_off}+{idx_len}) does not end at the end of the file ({img_len} bytes): image cut short"
         )));
     }
     let mut piece = head.to_vec();
@@ -2115,6 +2155,46 @@ mod tests {
         assert_eq!(safe_name("..", "0100"), "0100");
         assert_eq!(safe_name("   ", "0100"), "0100");
         assert!(safe_name(&"é".repeat(200), "x").chars().count() <= 60);
+    }
+
+    #[test]
+    fn der_entitlements_are_apples_form() {
+        let der = der_entitlements(&filtered_entitlements(None, None)).unwrap();
+        let key = KEPT_ENTITLEMENTS[0].as_bytes();
+        let n = key.len() as u8;
+        let mut want = vec![
+            0x70,
+            n + 12,
+            0x02,
+            0x01,
+            0x01,
+            0xB0,
+            n + 7,
+            0x30,
+            n + 5,
+            0x0C,
+            n,
+        ];
+        want.extend_from_slice(key);
+        want.extend([0x01, 0x01, 0xFF]);
+        assert_eq!(der, want);
+        // the three of them: long-form lengths, keys in byte order
+        let all = der_entitlements(&filtered_entitlements(
+            None,
+            Some(ENT_INCREASED_MEMORY | ENT_EXTENDED_VA | ENT_DEBUG_MEMORY),
+        ))
+        .unwrap();
+        assert_eq!(
+            (all[0], all[1], all[2] as usize),
+            (0x70, 0x81, all.len() - 3)
+        );
+        let at = |k: &str| {
+            all.windows(k.len())
+                .position(|w| w == k.as_bytes())
+                .unwrap()
+        };
+        assert!(at(KEPT_ENTITLEMENTS[1]) < at(KEPT_ENTITLEMENTS[2]));
+        assert!(at(KEPT_ENTITLEMENTS[2]) < at(KEPT_ENTITLEMENTS[0]));
     }
 
     #[test]

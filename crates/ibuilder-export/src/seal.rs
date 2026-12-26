@@ -27,7 +27,7 @@ pub enum SealSource<'a> {
 
 /// The error a cancelled hash or copy returns (`ErrorKind::Interrupted`): the caller tells it from a real failure by asking its own cancel flag.
 pub(crate) fn cancelled_error() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "annulé")
+    io::Error::new(io::ErrorKind::Interrupted, "canceled")
 }
 
 pub fn sha256_file(p: &Path) -> io::Result<[u8; 32]> {
