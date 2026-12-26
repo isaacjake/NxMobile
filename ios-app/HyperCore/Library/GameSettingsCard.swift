@@ -887,7 +887,7 @@ struct GameSettingsCard: View {
     @AppStorage("hold_start_quit") private var holdStartQuit = true
     /// an exported app starts its game by itself when it opens (PlayerRoot, once per app start): off unless the player turns it on
     @AppStorage("auto_launch") private var autoLaunch = false
-    /// an exported app opens and stays in landscape (App/DefaultOrientation.swift): off unless the player turns it on
+    /// an exported game is played in landscape (App/DefaultOrientation.swift): off unless the player turns it on
     @AppStorage(DefaultOrientation.key) private var openLandscape = DefaultOrientation.fallback
 
     private func row(_ label: LocalizedStringKey, caption: LocalizedStringKey? = nil, key: String, fallback: String,
@@ -952,9 +952,9 @@ struct GameSettingsCard: View {
                  options: [("1", "Activé"), ("0", "Désactivé")],
                  selection: Binding(get: { holdStartQuit ? "1" : "0" }, set: { holdStartQuit = $0 == "1" }))
         if ExportedGame.isPlayer {
-            boundRow("Ouvrir en paysage", caption: "Le jeu exporté s'ouvre et reste en paysage, même si le téléphone est tenu droit ou si le verrouillage de l'orientation est activé.",
+            boundRow("Jouer en paysage", caption: "Le jeu reste en paysage pendant la partie, même si le verrouillage de l'orientation est activé. Cet écran et l'accueil suivent l'orientation du téléphone.",
                      options: [("1", "Activé"), ("0", "Désactivé")],
-                     selection: Binding(get: { openLandscape ? "1" : "0" }, set: { openLandscape = $0 == "1"; DefaultOrientation.settingChanged() }))
+                     selection: Binding(get: { openLandscape ? "1" : "0" }, set: { openLandscape = $0 == "1" }))
         }
         boundRow("Bouton réglages", caption: "Le bouton à curseurs en haut de l'écran pendant la partie. « Atténué » : toujours visible, discret. « Auto » : disparaît après 4 secondes. « Caché » : invisible, mais un toucher au même endroit l'ouvre toujours. Vaut pour tous les jeux.",
                  options: [("dim", "Atténué"), ("fade", "Auto"), ("off", "Caché")], selection: $slidersButton)

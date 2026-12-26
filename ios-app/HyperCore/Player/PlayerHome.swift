@@ -28,7 +28,7 @@ struct PlayerRoot: View {
                     AutoSaveSync.syncPlayerIfEnabled(busy: false)
                 }
             }
-            .fullScreenCover(item: $playing) { game in
+            .fullScreenCover(item: $playing, onDismiss: { DefaultOrientation.gameEnded() }) { game in
                 PlayerView(title: game.name, gameID: game.id, failure: chain.playFailure) {
                     if chain.playFailure != nil {
                         playing = nil
@@ -68,7 +68,10 @@ struct PlayerRoot: View {
         guard shaderPack.ready else { return }
         guard !ExportedGame.romfsAbsent || ExportedGame.ensureRomfsInPlace() else { return }
         guard PlayerHome.missingContainerPaths().isEmpty && !PlayerHome.requiresKeys() else { return }
-        HeatGate.shared.gate(game.name) { playing = game }
+        HeatGate.shared.gate(game.name) {
+            DefaultOrientation.gameStarts()   // before the game's screen is presented
+            playing = game
+        }
     }
 }
 
