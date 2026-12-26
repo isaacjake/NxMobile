@@ -211,7 +211,7 @@ fn the_preparation_through_the_c_abi() {
             (Some(13), Some(13), Some(12), Some(1)),
             "{s}"
         );
-        assert_eq!(s["compiler"], "l'app");
+        assert_eq!(s["compiler"], "the app");
         assert!(
             s["log"]
                 .as_array()
@@ -441,7 +441,7 @@ fn the_preparation_through_the_c_abi() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .any(|l| l.as_str().unwrap().contains("est mort sur 7777_b.metal")),
+                .any(|l| l.as_str().unwrap().contains("died on 7777_b.metal")),
             "{s}"
         );
         assert_eq!(

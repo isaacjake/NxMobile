@@ -463,7 +463,7 @@ fn upload_resume_cancel_full_disk_and_read_only() {
         other => panic!("expected NoSpace, got {other:?}"),
     }
     assert!(
-        e.to_string().contains("place") || e.to_string().contains("disque plein"),
+        e.to_string().contains("space") || e.to_string().contains("disk full"),
         "{e}"
     );
     assert_eq!(fs::read(&full_real).unwrap(), old);
@@ -527,7 +527,7 @@ fn upload_resume_cancel_full_disk_and_read_only() {
     // 6. a read-only share: a permission refusal, named, with no part left
     let e = upload(&login, &local, "/ro/Export.ipa", &never, &mut |_, _| {}).unwrap_err();
     assert!(matches!(e, Error::Permission(_)), "{e:?}");
-    assert!(e.to_string().contains("lecture seule"), "{e}");
+    assert!(e.to_string().contains("read-only"), "{e}");
     let e = upload(
         &login,
         &local,

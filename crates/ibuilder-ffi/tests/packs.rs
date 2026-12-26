@@ -81,7 +81,7 @@ fn a_profile_pack_through_the_ffi() {
             )
         };
         assert_eq!(rc, E_PACK_UNTRUSTED, "{}", text(&buf));
-        assert!(text(&buf).contains("éditeur"), "{}", text(&buf));
+        assert!(text(&buf).contains("publisher"), "{}", text(&buf));
         let rc = unsafe {
             ibuilder_profiles_install(
                 d.as_ptr(),
@@ -269,7 +269,7 @@ fn jksv_export_then_import_round_trips_and_refuses_a_hostile_zip() {
         },
         -4
     );
-    assert!(text(&buf).contains("aucune sauvegarde"));
+    assert!(text(&buf).contains("no save"));
     assert_eq!(
         unsafe {
             ibuilder_jksv_import(
@@ -328,11 +328,7 @@ fn jksv_import_refuses_an_entry_that_leaves_the_folder() {
         )
     };
     assert_eq!(rc, -4);
-    assert!(
-        text(&buf).contains("hors de la sauvegarde"),
-        "{}",
-        text(&buf)
-    );
+    assert!(text(&buf).contains("outside the save"), "{}", text(&buf));
     assert!(!r.join("in/escape.txt").exists() && !dest.exists());
     let _ = fs::remove_dir_all(&r);
 }

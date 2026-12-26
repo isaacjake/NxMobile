@@ -117,11 +117,11 @@ pub unsafe extern "C" fn ibuilder_profiles_assess(
                     hc_ota::Refusal::Higher { existing, incoming } => {
                         o["existing"] = existing.into();
                         format!(
-                            "le profil installé (révision {existing}) est plus récent que celui du pack (révision {incoming})"
+                            "the installed profile (revision {existing}) is newer than the pack's (revision {incoming})"
                         )
                     }
                     hc_ota::Refusal::Same { version } => format!(
-                        "même révision ({version}) que le profil installé, mais au contenu différent"
+                        "same revision ({version}) as the installed profile, but with different content"
                     ),
                 };
                 o["why"] = why.into();
@@ -245,13 +245,12 @@ fn files_under(root: &Path) -> io::Result<Vec<(String, PathBuf)>> {
 
 /// A JKSV zip of `save_dir` at `zip_path`: the save's files at the root of the archive, written to `<zip>.part` and renamed. Returns (files, bytes).
 pub fn jksv_export(save_dir: &Path, zip_path: &Path) -> io::Result<(u64, u64)> {
-    let files = files_under(save_dir).map_err(|e| {
-        io::Error::new(e.kind(), format!("la sauvegarde n'a pas pu être lue : {e}"))
-    })?;
+    let files = files_under(save_dir)
+        .map_err(|e| io::Error::new(e.kind(), format!("the save could not be read: {e}")))?;
     if files.is_empty() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            "aucune sauvegarde à exporter : le jeu n'a encore rien enregistré",
+            "no save to export: the game has not saved anything yet",
         ));
     }
     if let Some(p) = zip_path.parent() {
@@ -309,11 +308,11 @@ fn safe_target(dest: &Path, name: &str) -> io::Result<PathBuf> {
     let bad = |why: &str| {
         io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("ce zip nomme un fichier hors de la sauvegarde ({why}) : {name}"),
+            format!("this zip names a file outside the save ({why}): {name}"),
         )
     };
     if name.contains('\0') {
-        return Err(bad("octet nul"));
+        return Err(bad("null byte"));
     }
     let norm = name.replace('\\', "/");
     let mut out = dest.to_path_buf();
@@ -321,11 +320,11 @@ fn safe_target(dest: &Path, name: &str) -> io::Result<PathBuf> {
         match c {
             Component::Normal(p) => out.push(p),
             Component::CurDir => {}
-            _ => return Err(bad("chemin absolu ou « .. »")),
+            _ => return Err(bad("absolute path or “..”")),
         }
     }
     if out == dest {
-        return Err(bad("nom vide"));
+        return Err(bad("empty name"));
     }
     Ok(out)
 }
@@ -335,7 +334,7 @@ pub fn jksv_import(source: &Path, dest: &Path) -> io::Result<(u64, u64)> {
     if dest.exists() && fs::read_dir(dest)?.next().is_some() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
-            "le dossier de réception n'est pas vide",
+            "the destination folder is not empty",
         ));
     }
     fs::create_dir_all(dest)?;
@@ -356,7 +355,7 @@ pub fn jksv_import(source: &Path, dest: &Path) -> io::Result<(u64, u64)> {
             if total > 4 << 30 {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
-                    "ce zip est bien trop gros pour une sauvegarde (plus de 4 Gio)",
+                    "this zip is far too big for a save (over 4 GiB)",
                 ));
             }
             for i in 0..zip.members.len() {
@@ -377,7 +376,7 @@ pub fn jksv_import(source: &Path, dest: &Path) -> io::Result<(u64, u64)> {
         if files == 0 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "ce zip ne contient aucune sauvegarde",
+                "this zip contains no save",
             ));
         }
         Ok((files, bytes))
@@ -461,14 +460,14 @@ fn shader_pack_export(
     if tid.len() != 16 || !tid.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "identifiant de titre invalide",
+            "invalid title identifier",
         ));
     }
     // the cache profile is one folder name of Documents/shaders: a separator, `..` or an absolute path would take the files of anywhere else into the archive
     if profile.contains(['/', '\\', '\0']) || profile == ".." || profile == "." {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "profil de cache invalide",
+            "invalid cache profile",
         ));
     }
     let shaders_root = docs.join("shaders");
@@ -478,10 +477,7 @@ fn shader_pack_export(
         .filter(|p| p.is_dir())
         .or_else(|| candidate_root.is_dir().then_some(candidate_root))
         .ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                format!("aucun pack de shaders pour {tid}"),
-            )
+            io::Error::new(io::ErrorKind::NotFound, format!("no shader pack for {tid}"))
         })?;
     let has_pack_content = src_dir.join("shader_map.tsv").is_file()
         || fs::read_dir(&src_dir)?.flatten().any(|e| {
@@ -493,7 +489,7 @@ fn shader_pack_export(
     if !has_pack_content {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            format!("le dossier {tid} ne contient pas encore de bibliothèque de shaders"),
+            format!("the folder {tid} does not contain a shader library yet"),
         ));
     }
 
@@ -520,7 +516,10 @@ fn shader_pack_export(
             for e in entries {
                 // « Annuler l'export »: a pack of several GB stops at its next file, its `.part` removed below
                 if cancelled() {
-                    return Err(io::Error::new(io::ErrorKind::Interrupted, "export annulé"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::Interrupted,
+                        "export canceled",
+                    ));
                 }
                 let p = e.path();
                 let name = e.file_name().to_string_lossy().into_owned();
@@ -656,7 +655,7 @@ fn pack_ctx(
     String,
 > {
     if profile.contains(['/', '\\', '\0']) || profile == ".." || profile == "." {
-        return Err("profil de cache invalide".into());
+        return Err("invalid cache profile".into());
     }
     let log = ibuilder_pipeline::log::MemLog::new();
     let mut ctx = ibuilder_pipeline::ctx::Ctx::builder(docs)
@@ -704,7 +703,7 @@ pub unsafe extern "C" fn ibuilder_shader_pack_state(
         let tid = tid.trim().to_uppercase();
         if tid.len() != 16 || !tid.bytes().all(|b| b.is_ascii_hexdigit()) {
             // SAFETY: `buf` is valid for `cap` bytes.
-            return unsafe { refuse(buf, cap, E_BAD_ARG, "identifiant de titre invalide".into()) };
+            return unsafe { refuse(buf, cap, E_BAD_ARG, "invalid title identifier".into()) };
         }
         match pack_ctx(Path::new(&docs), &prof, &chain) {
             Ok((ctx, _)) => {
@@ -759,14 +758,7 @@ pub unsafe extern "C" fn ibuilder_shader_pack_install(
         let tid = tid.trim().to_uppercase();
         if tid.len() != 16 || !tid.bytes().all(|b| b.is_ascii_hexdigit()) {
             // SAFETY: `err` is valid for `err_cap` bytes.
-            return unsafe {
-                refuse(
-                    err,
-                    err_cap,
-                    E_BAD_ARG,
-                    "identifiant de titre invalide".into(),
-                )
-            };
+            return unsafe { refuse(err, err_cap, E_BAD_ARG, "invalid title identifier".into()) };
         }
         let (ctx, log) = match pack_ctx(Path::new(&docs), &prof, &chain) {
             Ok(c) => c,
@@ -788,9 +780,9 @@ pub unsafe extern "C" fn ibuilder_shader_pack_install(
             .find(|l| l.starts_with("shader pack") && !l.contains(" installed into "))
             .unwrap_or_else(|| {
                 if had_tar {
-                    "le pack n'a pas de bibliothèque de la chaîne de cette app".to_string()
+                    "the pack has no library for this app's chain".to_string()
                 } else {
-                    format!("aucun fichier {tid}.shaders.tar dans les Documents de cette app")
+                    format!("no {tid}.shaders.tar file in this app's Documents")
                 }
             });
         // SAFETY: `err` is valid for `err_cap` bytes.
@@ -799,7 +791,7 @@ pub unsafe extern "C" fn ibuilder_shader_pack_install(
                 err,
                 err_cap,
                 E_IO,
-                format!("installation du pack de shaders : {why}"),
+                format!("installing the shader pack: {why}"),
             )
         }
     })
@@ -849,7 +841,7 @@ pub unsafe extern "C" fn ibuilder_shader_pack_sync_key(
         let tid = tid.trim().to_uppercase();
         if tid.len() != 16 || !tid.bytes().all(|b| b.is_ascii_hexdigit()) {
             // SAFETY: `buf` is valid for `cap` bytes.
-            return unsafe { refuse(buf, cap, E_BAD_ARG, "identifiant de titre invalide".into()) };
+            return unsafe { refuse(buf, cap, E_BAD_ARG, "invalid title identifier".into()) };
         }
         match pack_ctx(Path::new(&docs), "", "") {
             // SAFETY: `buf` is valid for `cap` bytes.
@@ -913,7 +905,7 @@ mod shader_pack_sync_key_tests {
         // a title id that is not 16 hex digits never reaches a path
         let (rc, text) = key(&root, "../../etc/passwd");
         assert_eq!(rc, E_BAD_ARG);
-        assert!(text.contains("identifiant"), "{text}");
+        assert!(text.contains("identifier"), "{text}");
         let _ = fs::remove_dir_all(&root);
     }
 }
@@ -1095,7 +1087,7 @@ mod shader_pack_export_tests {
         // nothing to install into a library of the wrong chain: the pack is unpacked, but the player says it is not usable and keeps the folder for the right app
         let (rc, why) = install(&other);
         assert_ne!(rc, 0, "{why}");
-        assert!(why.contains("installation du pack de shaders"), "{why}");
+        assert!(why.contains("installing the shader pack"), "{why}");
         // the same tar, the right chain
         let (rc, why) = install(&chain);
         assert_eq!((rc, why.as_str()), (0, ""));

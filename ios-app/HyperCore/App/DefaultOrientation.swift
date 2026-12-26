@@ -1,13 +1,14 @@
 import UIKit
 
-/// An exported game (`ExportedGame.isPlayer`) opens in landscape, however the phone is held; the app itself opens as iOS decides.
+/// With « Ouvrir en paysage » on (off by default), an exported game (`ExportedGame.isPlayer`) opens in landscape, however the phone is held;
+/// the app itself always opens as iOS decides.
 /// Info.plist cannot ask for that while portrait stays supported (iOS opens an app upright whenever it may), so the first activation of
 /// the app's own window asks its scene to turn.
 /// Once per process, and only a starting point: turning the device afterwards rotates the app as before, portrait included.
 enum DefaultOrientation {
     /// « Ouvrir en paysage » (the game settings' Commandes, exported apps only): read at the app's start
     static let key = "open_landscape"
-    static let fallback = true
+    static let fallback = false
     private static var wanted: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? fallback }
 
     private static var observer: NSObjectProtocol?

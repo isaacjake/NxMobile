@@ -265,12 +265,12 @@ fn the_card_the_resolved_host_and_the_refusals_through_the_c_abi() {
             k,
         )
     });
-    assert_eq!((rc, msg.contains("aucun moteur")), (E_HOST, true), "{msg}");
+    assert_eq!((rc, msg.contains("no engine")), (E_HOST, true), "{msg}");
     let bundled_id = c("bundled");
     let (rc, msg) =
         text(|b, k| unsafe { ibuilder_host_delete(docs.as_ptr(), bundled_id.as_ptr(), b, k) });
     assert_eq!(
-        (rc, msg.contains("repli permanent")),
+        (rc, msg.contains("permanent fallback")),
         (E_HOST, true),
         "{msg}"
     );
@@ -335,7 +335,7 @@ fn a_real_host_installs_signs_resolves_confirms_and_rolls_back_through_the_c_abi
         Err(e) => panic!("{e}"),
     };
     assert!(
-        msg.contains("installé et actif") && msg.contains("à l'essai"),
+        msg.contains("installed and active") && msg.contains("on trial"),
         "{msg}"
     );
     // the extern state sees it, pending and active
@@ -416,7 +416,7 @@ fn a_real_host_installs_signs_resolves_confirms_and_rolls_back_through_the_c_abi
         assert_eq!(rc, expect, "launch {i}: {m}");
         if rc == 1 {
             assert!(
-                m.contains("écarté automatiquement") && m.contains(&a[..8]),
+                m.contains("removed automatically") && m.contains(&a[..8]),
                 "{m}"
             );
         }
@@ -495,7 +495,7 @@ fn without_a_certificate_the_c_signer_refusal_reads_in_french() {
     let r = install_with_trust(&d, &contract, &p, &trust_of(&pubkey), &*signer, true, None);
     let e = r.unwrap_err().to_string();
     assert!(
-        e.contains("importe ton .p12") && e.contains("Réglages"),
+        e.contains("import your .p12") && e.contains("Settings"),
         "{e}"
     );
     assert!(!d.join("engine/active").exists());
@@ -664,7 +664,7 @@ fn trusted_publishers_through_the_c_abi_ask_trust_remove_and_fail_closed() {
         )
     });
     assert_eq!(rc, E_HOST_UNTRUSTED, "{m}");
-    assert!(m.contains("éditeur inconnu"), "{m}");
+    assert!(m.contains("unknown publisher"), "{m}");
     assert!(!docs_s.join("engine").exists());
 
     // "yes": the app adds the publisher (name chosen by the user) with the key the assessment gave, then installs
@@ -689,7 +689,7 @@ fn trusted_publishers_through_the_c_abi_ask_trust_remove_and_fail_closed() {
         )
     });
     assert_eq!(rc, E_HOST);
-    assert!(again.contains("déjà de confiance"), "{again}");
+    assert!(again.contains("already trusted"), "{again}");
     let (rc, m) = text(|b, k| unsafe {
         ibuilder_host_install(
             docs.as_ptr(),
@@ -704,7 +704,7 @@ fn trusted_publishers_through_the_c_abi_ask_trust_remove_and_fail_closed() {
         )
     });
     assert_eq!(rc, 0, "{m}");
-    assert!(m.contains("installé et actif"), "{m}");
+    assert!(m.contains("installed and active"), "{m}");
     let v = json_of(text(|b, k| unsafe {
         ibuilder_host_state(docs.as_ptr(), app.p(), list1_c.as_ptr(), b, k)
     }));
@@ -768,11 +768,7 @@ fn trusted_publishers_through_the_c_abi_ask_trust_remove_and_fail_closed() {
     let list3_c = c(&list3);
     let (rc, m) =
         text(|b, k| unsafe { ibuilder_host_trust_remove(list3_c.as_ptr(), fp_b.as_ptr(), b, k) });
-    assert_eq!(
-        (rc, m.contains("n'est pas dans la liste")),
-        (E_HOST, true),
-        "{m}"
-    );
+    assert_eq!((rc, m.contains("not in the list")), (E_HOST, true), "{m}");
     let v = json_of(text(|b, k| unsafe {
         ibuilder_host_state(docs.as_ptr(), app.p(), list3_c.as_ptr(), b, k)
     }));
@@ -790,7 +786,7 @@ fn trusted_publishers_through_the_c_abi_ask_trust_remove_and_fail_closed() {
         eb["disabled_reason"]
             .as_str()
             .unwrap()
-            .contains("de confiance")
+            .contains("trusted")
     );
     let id_b = c(&sha_b);
     let bundled = c("/App.app/host-prebuilt.dylib");
@@ -868,16 +864,22 @@ fn trusted_publishers_through_the_c_abi_ask_trust_remove_and_fail_closed() {
     assert_eq!(rc, 0, "{m}");
     // a bad key or name is refused with the reason
     let (rc, m) = text(|b, k| unsafe {
-        ibuilder_host_trust_add(null, c("X").as_ptr(), c("pas une clé").as_ptr(), b, k)
+        ibuilder_host_trust_add(
+            null,
+            c("X").as_ptr(),
+            c("not a valid Ed25519 public key").as_ptr(),
+            b,
+            k,
+        )
     });
     assert_eq!(
-        (rc, m.contains("ni une clé publique")),
+        (rc, m.contains("neither a public key")),
         (E_HOST, true),
         "{m}"
     );
     let (rc, m) = text(|b, k| unsafe {
         ibuilder_host_trust_add(null, c("   ").as_ptr(), key.as_ptr(), b, k)
     });
-    assert_eq!((rc, m.contains("nom")), (E_HOST, true), "{m}");
+    assert_eq!((rc, m.contains("name")), (E_HOST, true), "{m}");
     let _ = fs::remove_dir_all(&d);
 }

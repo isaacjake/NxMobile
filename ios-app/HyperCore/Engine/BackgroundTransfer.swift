@@ -138,7 +138,7 @@ final class BackgroundTransfer {
                     self.currentID = nil
                     self.stopped = true
                     ProgressNotification.shared.clear(.transfers)
-                    RunJournal.app("transferts : tâche système arrêtée, transferts annulés")
+                    RunJournal.app("transfers: system task stopped, transfers canceled")
                     SourceStore.shared.cancelAllTransfers()
                     UploadStore.shared.cancelAll()
                 }

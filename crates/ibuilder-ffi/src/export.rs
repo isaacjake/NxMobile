@@ -86,13 +86,13 @@ struct CSigner {
 /// What a signer's return code means (the shim's: docs of `ibuilder_sign_fn`).
 pub fn sign_failure(rc: c_int, err: &str) -> String {
     match rc {
-        10 => "ce bundle n'a pas de embedded.mobileprovision (installation sans profil, ou simulateur)".into(),
-        11 => "embedded.mobileprovision illisible".into(),
-        12 => "aucun certificat dans le Keychain de cette app : importez votre .p12 (Réglages › Certificat), ou exportez en ad hoc".into(),
-        13 => "l'élément du Keychain ne contient pas de .p12".into(),
-        14 => "la phrase du .p12 dépasse 511 octets : réimportez le certificat avec une phrase plus courte".into(),
-        21 => "export annulé".into(),
-        _ => format!("le signeur a refusé (code {rc}){}", if err.is_empty() { String::new() } else { format!(" : {err}") }),
+        10 => "this bundle has no embedded.mobileprovision (installed without a profile, or simulator)".into(),
+        11 => "embedded.mobileprovision cannot be read".into(),
+        12 => "no certificate in this app's Keychain: import your .p12 (Settings › Certificate), or export ad hoc".into(),
+        13 => "the Keychain item contains no .p12".into(),
+        14 => "the .p12 passphrase is over 511 bytes: import the certificate again with a shorter passphrase".into(),
+        21 => "export canceled".into(),
+        _ => format!("the signer refused (code {rc}){}", if err.is_empty() { String::new() } else { format!(" : {err}") }),
     }
 }
 
@@ -183,7 +183,7 @@ fn romfs_info(docs: &Path) -> Result<RomfsInfo, String> {
         });
     }
     if &magic != b"DMROMFS2" {
-        return Err("extract/RomFS.img n'est ni DMROMFS1 ni DMROMFS2".into());
+        return Err("extract/RomFS.img is neither DMROMFS1 nor DMROMFS2".into());
     }
     let (kind, containers) = sidecar_containers(docs, &romfs_nca::sidecar_path(&img))?;
     Ok(RomfsInfo {
@@ -218,7 +218,7 @@ fn sidecar_containers(docs: &Path, src: &Path) -> Result<(&'static str, Vec<Stri
         Ok(("descriptor1", vec![rel]))
     } else {
         Err(format!(
-            "le descripteur {} n'est ni DMSRC001 ni DMSRC002",
+            "the descriptor {} is neither DMSRC001 nor DMSRC002",
             src.file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default()
@@ -243,7 +243,7 @@ fn aoc_containers_except(docs: &Path, tid: &str, skip: &[&Path]) -> Result<Vec<S
         }
         let (_, cs) = sidecar_containers(docs, &img.with_extension("img.src")).map_err(|e| {
             format!(
-                "add-on {} : descripteur illisible ({e}) : l'app exportée ne saurait pas où lire ce contenu",
+                "add-on {}: unreadable descriptor ({e}): the exported app would not know where to read this content",
                 img.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
             )
         })?;
@@ -313,7 +313,7 @@ fn export_needs(
         Ok(_) => Vec::new(),
         Err(e) if !embedded && base_is_dmromfs2(docs) => {
             return Err(format!(
-                "extract/RomFS.img : descripteur illisible ({e}) : l'app exportée ne saurait pas où lire le jeu"
+                "extract/RomFS.img: unreadable descriptor ({e}): the exported app would not know where to read the game"
             ));
         }
         Err(_) => Vec::new(),
@@ -405,7 +405,7 @@ unsafe fn read_opts<'a>(o: *const ExportOptions) -> Result<Opts<'a>, String> {
     let mut icons = Vec::new();
     for (n, p) in [("GameIcon60x60@2x.png", i2), ("GameIcon60x60@3x.png", i3)] {
         if let Some(p) = p.filter(|p| !p.is_empty()) {
-            let b = std::fs::read(&p).map_err(|e| format!("icône {p}: {e}"))?;
+            let b = std::fs::read(&p).map_err(|e| format!("icon {p}: {e}"))?;
             icons.push((n.to_string(), b));
         }
     }
@@ -613,13 +613,13 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
         let raw = opts._raw;
         let fail = |m: String| {
             set_error(&m);
-            say(raw, &format!("export : ÉCHEC : {m}"));
+            say(raw, &format!("export: FAILED: {m}"));
             // SAFETY: the caller's buffer contract.
             unsafe { fill(buf, cap, &m) };
             E_IO
         };
         if CANCEL.load(Ordering::SeqCst) {
-            return fail("export annulé".into());
+            return fail("export canceled".into());
         }
         let keys = crate::direct::keys();
         let needs = match export_needs(
@@ -635,7 +635,7 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
         };
         opts.containers = needs.containers;
         if opts.tid.len() != 16 || !opts.tid.bytes().all(|b| b.is_ascii_hexdigit()) {
-            set_error(format!("title_id invalide : {:?}", opts.tid));
+            set_error(format!("invalid title_id: {:?}", opts.tid));
             return E_BAD_ARG;
         }
         // the add-ons written whole, in a folder beside the IPA removed once the export ends (done, failed or cancelled)
@@ -656,7 +656,7 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
             let say_ref: &dyn Fn(&str) = &say_line;
             for a in &needs.aoc_full {
                 if CANCEL.load(Ordering::SeqCst) {
-                    return fail("export annulé".into());
+                    return fail("export canceled".into());
                 }
                 let dest = aoc_dir.join(&a.rel);
                 if let Some(d) = dest.parent()
@@ -667,7 +667,7 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
                 say(
                     raw,
                     &format!(
-                        "export : DLC {} écrit en image complète (sans conteneur ni prod.keys)",
+                        "export: DLC {} written as a complete image (no container or prod.keys)",
                         a.rel
                     ),
                 );
@@ -694,9 +694,7 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
         let identity;
         let signing = if opts.flags & EXPORT_IDENTITY != 0 {
             let Some(f) = raw.sign else {
-                return fail(
-                    "la signature par certificat demande le signeur de l'app (sign)".into(),
-                );
+                return fail("signing with a certificate needs the app's signer (sign)".into());
             };
             identity = CSigner {
                 f,
@@ -713,9 +711,9 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
                 opts.name,
                 opts.tid,
                 if opts.flags & EXPORT_IDENTITY != 0 {
-                    "signé avec le certificat de l'app"
+                    "signed with the app's certificate"
                 } else {
-                    "signé ad hoc, sans certificat"
+                    "signed ad hoc, without a certificate"
                 }
             ),
         );
@@ -736,7 +734,7 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
                 last_pct = pct;
                 say(
                     raw,
-                    &format!("export : archive {pct} % ({} Mo)", p.done >> 20),
+                    &format!("export: archive {pct}% ({} MB)", p.done >> 20),
                 );
             }
         };
@@ -760,7 +758,7 @@ pub unsafe extern "C" fn ibuilder_export_ipa(
                 }
                 say(
                     raw,
-                    &format!("export : terminé, {} octets → {}", r.size, r.ipa.display()),
+                    &format!("export: finished, {} bytes → {}", r.size, r.ipa.display()),
                 );
                 // SAFETY: the caller's buffer contract.
                 unsafe { fill(buf, cap, &t) };
@@ -802,16 +800,19 @@ pub unsafe extern "C" fn ibuilder_export_full_image(
             E_IO
         };
         if CANCEL.load(Ordering::SeqCst) {
-            return fail("export annulé".into());
+            return fail("export canceled".into());
         }
         let docs = PathBuf::from(docs);
         let sidecar = romfs_nca::sidecar_path(&docs.join("extract").join("RomFS.img"));
         let sc = match romfs_nca::read_sidecar(&sidecar) {
             Ok(s) => s,
-            Err(_) => return fail("l'image du jeu n'est pas un descripteur DirectArchive .nsp/.xci (DMSRC002) : une image complète s'exporte telle quelle, un .nup se référence".into()),
+            Err(_) => return fail("the game image is not an .nsp/.xci DirectArchive descriptor (DMSRC002): a complete image is exported as it is, a .nup is referenced".into()),
         };
         let Some(keys) = crate::direct::keys() else {
-            return fail("prod.keys n'est pas chargé (ibuilder_direct_set_keys) : placez prod.keys dans Documents".into());
+            return fail(
+                "prod.keys is not loaded (ibuilder_direct_set_keys): put prod.keys in Documents"
+                    .into(),
+            );
         };
         let container = docs.join(&sc.container);
         let update = sc.update_container.as_ref().map(|u| docs.join(u));
@@ -837,7 +838,7 @@ pub unsafe extern "C" fn ibuilder_export_full_image(
             if pct / 10 != last_pct.get() / 10 {
                 last_pct.set(pct);
                 say_line(&format!(
-                    "export : image complète {pct} % ({} Mo)",
+                    "export: complete image {pct}% ({} MB)",
                     done >> 20
                 ));
             }
@@ -860,7 +861,7 @@ pub unsafe extern "C" fn ibuilder_export_full_image(
         ) {
             Ok(r) => {
                 let line = format!(
-                    "{}: {} fichiers, {} octets, {} fils",
+                    "{}: {} files, {} bytes, {} threads",
                     r.image.display(),
                     r.files,
                     r.image_len,
@@ -903,7 +904,7 @@ pub unsafe extern "C" fn ibuilder_export_built_game(
     })
 }
 
-/// `ibuilder_export_cancel()`: the running export session (`ibuilder_export_full_image` and/or `ibuilder_export_ipa`) ends at its next step and returns `IBUILDER_E_IO` ("export annulé").
+/// `ibuilder_export_cancel()`: the running export session (`ibuilder_export_full_image` and/or `ibuilder_export_ipa`) ends at its next step and returns `IBUILDER_E_IO` ("export canceled").
 #[unsafe(no_mangle)]
 pub extern "C" fn ibuilder_export_cancel() {
     CANCEL.store(true, Ordering::SeqCst);
@@ -996,7 +997,7 @@ mod tests {
         let none: Result<RomfsInfo, String> = Err("no RomFS".into());
         let err = required_containers(&dir, TID, false, 0, &none).unwrap_err();
         assert!(
-            err.contains("d1.img") && err.contains("descripteur illisible"),
+            err.contains("d1.img") && err.contains("unreadable descriptor"),
             "{err}"
         );
         std::fs::remove_file(aoc.join("d1.img.src")).unwrap();

@@ -36,10 +36,10 @@ pub enum Action {
 impl Action {
     pub fn as_str(self) -> &'static str {
         match self {
-            Action::Create => "créer",
-            Action::Replace => "remplacer",
-            Action::Unchanged => "inchangé",
-            Action::Refused => "refusé",
+            Action::Create => "create",
+            Action::Replace => "replace",
+            Action::Unchanged => "unchanged",
+            Action::Refused => "refused",
         }
     }
 }
@@ -96,7 +96,7 @@ impl Report {
             .iter()
             .map(|e| {
                 let mut s = format!(
-                    "{:<10} {}  v{}  {} octets",
+                    "{:<10} {}  v{}  {} bytes",
                     e.action.as_str(),
                     e.profile,
                     e.version,
@@ -104,10 +104,10 @@ impl Report {
                 );
                 match e.refusal {
                     Some(Refusal::Higher { existing, incoming }) => {
-                        s.push_str(&format!("  (installé v{existing} > pack v{incoming})"));
+                        s.push_str(&format!("  (installed v{existing} > pack v{incoming})"));
                     }
                     Some(Refusal::Same { version }) => {
-                        s.push_str(&format!("  (même révision v{version}, contenu différent)"));
+                        s.push_str(&format!("  (same revision v{version}, different content)"));
                     }
                     None => {}
                 }
@@ -127,19 +127,22 @@ fn plan(manifest: &Manifest, games_dir: &Path) -> Result<Vec<PlanEntry>> {
             Ok(md) => {
                 if md.len() > MAX_PROFILE_BYTES {
                     return Err(Error::bad(format!(
-                        "profil installé {} trop volumineux ({} > {MAX_PROFILE_BYTES} octets)",
+                        "installed profile {} too large ({} > {MAX_PROFILE_BYTES} bytes)",
                         dest.display(),
                         md.len()
                     )));
                 }
                 Some(fs::read(&dest).map_err(|e| {
-                    Error::io(format!("lecture du profil installé {}", dest.display()), e)
+                    Error::io(
+                        format!("reading the installed profile {}", dest.display()),
+                        e,
+                    )
                 })?)
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => {
                 return Err(Error::io(
-                    format!("lecture du profil installé {}", dest.display()),
+                    format!("reading the installed profile {}", dest.display()),
                     e,
                 ));
             }
@@ -192,7 +195,7 @@ fn refusal_error(entry: &PlanEntry) -> Error {
             path: entry.profile.clone(),
             version,
         },
-        None => Error::bad("refus sans cause"),
+        None => Error::bad("refusal without a cause"),
     }
 }
 
@@ -225,7 +228,7 @@ pub fn install(manifest: &Manifest, games_dir: &Path, dry_run: bool) -> Result<R
             if entry.action == Action::Create || entry.action == Action::Replace {
                 let data = by_path
                     .get(entry.profile.as_str())
-                    .ok_or_else(|| Error::bad("profil sans octets chargés"))?;
+                    .ok_or_else(|| Error::bad("profile with no bytes loaded"))?;
                 write_atomic(&entry.path, data)?;
             }
         }
@@ -247,7 +250,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
         _ => Path::new("."),
     };
     fs::create_dir_all(parent)
-        .map_err(|e| Error::io(format!("création de {}", parent.display()), e))?;
+        .map_err(|e| Error::io(format!("creating {}", parent.display()), e))?;
     let tmp = temp_path(path);
     let written = (|| -> std::io::Result<()> {
         let mut f = fs::File::create(&tmp)?;
@@ -257,11 +260,11 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     })();
     if let Err(e) = written {
         let _ = fs::remove_file(&tmp);
-        return Err(Error::io(format!("écriture de {}", tmp.display()), e));
+        return Err(Error::io(format!("writing {}", tmp.display()), e));
     }
     if let Err(e) = fs::rename(&tmp, path) {
         let _ = fs::remove_file(&tmp);
-        return Err(Error::io(format!("rename vers {}", path.display()), e));
+        return Err(Error::io(format!("renaming to {}", path.display()), e));
     }
     if let Ok(dir) = fs::File::open(parent) {
         let _ = dir.sync_all();

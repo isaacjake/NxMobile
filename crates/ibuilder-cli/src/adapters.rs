@@ -1114,11 +1114,11 @@ impl NspReader for RustNsp {
             report
                 .control_nacp
                 .map(|n| format!("{n} bytes"))
-                .unwrap_or_else(|| "absent".into()),
+                .unwrap_or_else(|| "missing".into()),
             report
                 .icon
                 .map(|n| format!("{n} bytes"))
-                .unwrap_or_else(|| "absent".into())
+                .unwrap_or_else(|| "missing".into())
         ));
         v.log.line(&format!(
             "nsp: title {:016X}, version {}, program {} (in {:.1}s)",

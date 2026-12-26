@@ -386,7 +386,7 @@ enum Engine {
         guard metalFXActive(word: word, gameID: gameID) else { return env }
         let plan = GameLayerRegistry.resolvedPlan(word: word, gameID: gameID)
         guard plan.mode != .off else {
-            if journal { RunJournal.app("MetalFX : refusé — \(plan.reason)") }
+            if journal { RunJournal.app("MetalFX: refused — \(plan.reason)") }
             return env.filter { $0.0 != "DM_PRESENT_UPSCALE" }
         }
         if journal { RunJournal.app("MetalFX : \(plan.mode.label) — \(plan.reason)") }
@@ -419,7 +419,7 @@ enum Engine {
                 skipped.append("\(name) (env.txt)")
             } else if let gid = gameID, !gid.isEmpty,
                       let hit = (settingsRowsOfSwitch[name] ?? []).lazy.compactMap({ row in GameSettingsFile.effective(gid, row).map { (row, $0) } }).first {
-                skipped.append("\(name) (\(hit.1.fromProfile ? "profil" : "réglage") \(hit.0)=\(hit.1.value))")
+                skipped.append("\(name) (\(hit.1.fromProfile ? "profile" : "setting") \(hit.0)=\(hit.1.value))")
             } else {
                 kept.append((name, value))
             }
@@ -445,7 +445,7 @@ enum Engine {
         }
         NSLog("[accel] flags wired to engine switches: %@", wired.isEmpty ? "none" : wired.joined(separator: " | "))
         NSLog("[accel] flags with no engine switch yet: %@", pending.isEmpty ? "none" : pending.joined(separator: " "))
-        NSLog("[accel] écarté : %@", closed.isEmpty ? "none" : closed.joined(separator: " | "))
+        NSLog("[accel] set aside: %@", closed.isEmpty ? "none" : closed.joined(separator: " | "))
         for toggle in catalogue where toggle.state.isDiscarded {
             NSLog("[accel] %@ is closed and sets no switch: %@", toggle.name, toggle.statusLine)
         }
@@ -523,10 +523,10 @@ enum Engine {
         }
         let text = String(cString: buf)
         if rc == SFTP.cancelled { return .failure(.cancelled) }
-        guard rc >= 0 else { return .failure(.failed(text.isEmpty ? "erreur \(rc)" : text)) }
+        guard rc >= 0 else { return .failure(.failed(text.isEmpty ? "error \(rc)" : text)) }
         var out = ImportNormalized(made: [], sources: [])
         if !text.isEmpty && !text.hasSuffix("\n") {
-            return .failure(.failed("rapport d'import tronqué"))
+            return .failure(.failed("truncated import report"))
         }
         for line in text.split(separator: "\n") {
             if line.hasPrefix("+ ") { out.made.append(String(line.dropFirst(2))) }
@@ -561,7 +561,7 @@ enum Engine {
         guard !UIPrefs.quitClosesApp else { quitGameGracefully(); return }
         // a second Quit (a double tap, the gear menu then the alert) while the first one tears down: the first one brings the player back
         guard inProcessQuit == nil else {
-            RunJournal.app("partie quittée : un arrêt est déjà en cours, ce second Quitter ne fait rien")
+            RunJournal.app("game quit: a stop is already in progress, this second Quit does nothing")
             return
         }
         PerfMeter.shared.flushSessionSnapshot(sync: true)
@@ -578,7 +578,7 @@ enum Engine {
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(20))
             guard inProcessQuit == token else { return }
-            RunJournal.app("le jeu ne s'est pas arrêté en 20 s dans l'app : l'app se ferme elle-même")
+            RunJournal.app("the game did not stop within 20 s in the app: the app closes itself")
             if RunJournal.running { RunJournal.finish() }
             _exit(0)
         }
@@ -590,10 +590,10 @@ enum Engine {
                 guard inProcessQuit == token else { return }
                 inProcessQuit = nil
                 if rc == 0 {
-                    RunJournal.app("partie quittée : moteur arrêté dans l'app, retour à iBuilderNX")
+                    RunJournal.app("game quit: engine stopped in the app, back to iBuilderNX")
                     onBackInApp()
                 } else {
-                    RunJournal.app("partie quittée : ce moteur ne sait pas s'arrêter dans l'app, l'app se ferme")
+                    RunJournal.app("game quit: this engine cannot stop inside the app, the app closes")
                     quitGameGracefully()
                 }
             }
@@ -630,7 +630,7 @@ enum Engine {
             // the app ends the process itself: the game's run marker goes, or the next launch would judge this quit a kill
             // (« Appliquer et quitter » would then refuse its relaunch as a crash loop)
             if RunJournal.running {
-                RunJournal.app("le jeu n'a pas quitté en 12 s : l'app se ferme elle-même")
+                RunJournal.app("the game did not quit within 12 s: the app closes itself")
                 RunJournal.finish()
             }
             _exit(0)

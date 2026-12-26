@@ -116,12 +116,12 @@ impl Kind {
     pub fn label(&self) -> String {
         match self {
             Kind::Nsp => "NSP (PFS0 de NCA)".into(),
-            Kind::Xci { root } => format!("XCI (HFS0 racine à 0x{root:x})"),
+            Kind::Xci { root } => format!("XCI (root HFS0 at 0x{root:x})"),
             Kind::Nsz { entries, ncz } => {
-                format!("NSZ/XCZ (PFS0 de {entries} entrées, {ncz} .ncz) — lisible")
+                format!("NSZ/XCZ (PFS0 with {entries} entries, {ncz} .ncz) — readable")
             }
-            Kind::Ncz => "NCZ (une NCA compressée) — lisible".into(),
-            Kind::Unknown => "conteneur non reconnu".into(),
+            Kind::Ncz => "NCZ (one compressed NCA) — readable".into(),
+            Kind::Unknown => "unrecognized container".into(),
         }
     }
 }

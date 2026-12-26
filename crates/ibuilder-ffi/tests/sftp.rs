@@ -83,7 +83,7 @@ fn refusals_never_leak_the_secret() {
         )
     };
     assert_eq!(r, -4);
-    assert!(last_error().contains("clé du serveur"), "{}", last_error());
+    assert!(last_error().contains("server key"), "{}", last_error());
     // a closed port: an I/O error that names the host and never the secret
     let r = unsafe {
         ibuilder_sftp_list(

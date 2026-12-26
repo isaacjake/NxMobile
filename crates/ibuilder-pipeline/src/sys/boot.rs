@@ -214,7 +214,7 @@ pub unsafe fn start_lan_play(
         lookup("dm_lan_discovery_start"),
     );
     if start.is_null() {
-        log.line("[gameapp] multijoueur local demandé (DM_NETWORK=lan) mais cet hôte n'a pas dm_lan_discovery_start (antérieur à engine-patches-next/0566) : pas de découverte des autres joueurs");
+        log.line("[gameapp] local multiplayer requested (DM_NETWORK=lan) but this host has no dm_lan_discovery_start (older than engine-patches-next/0566): other players will not be discovered");
         return false;
     }
     // SAFETY: the host's `void dm_lan_apply_saved_peers(void)` and `void dm_lan_discovery_start(void)` (dm/host/dm_lan_peers.h).
@@ -224,7 +224,7 @@ pub unsafe fn start_lan_play(
         }
         std::mem::transmute::<*mut c_void, extern "C" fn()>(start)();
     }
-    log.line("[gameapp] multijoueur local : découverte des joueurs sur le Wi-Fi lancée (DM_NETWORK=lan, Bonjour _http._tcp)");
+    log.line("[gameapp] local multiplayer: player discovery on Wi-Fi started (DM_NETWORK=lan, Bonjour _http._tcp)");
     true
 }
 
@@ -1221,7 +1221,7 @@ mod tests {
             assert!(start_lan_play(&host, Some("lan"), &*log));
             // the typed peers first, as the engine's front end does
             assert_eq!(*LAN_CALLS.lock().unwrap(), vec!["peers", "start"]);
-            assert!(log.text().contains("découverte"), "{}", log.text());
+            assert!(log.text().contains("discover"), "{}", log.text());
         }
     }
 

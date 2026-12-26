@@ -78,13 +78,13 @@ impl fmt::Display for Identity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "titre {:016X}, programme {}{}, {} octets",
+            "title {:016X}, program {}{}, {} bytes",
             self.source.title_id,
             self.source.program,
             self.source
                 .update
                 .as_deref()
-                .map(|u| format!(" + mise à jour {u}"))
+                .map(|u| format!(" + update {u}"))
                 .unwrap_or_default(),
             self.len
         )
@@ -144,19 +144,18 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Open(e) => write!(f, "DirectArchive: ouverture: {e}"),
+            Error::Open(e) => write!(f, "DirectArchive: opening: {e}"),
             Error::SolidNcz(n) => write!(
                 f,
-                "DirectArchive: {n} est un .ncz à flux zstd continu (solid) : aucun accès aléatoire \
-                 possible (chaque retour en arrière redécompresse depuis le début) — extraire RomFS.img"
+                "DirectArchive: {n} is an .ncz with a continuous (solid) zstd stream: random access is not possible (every step back decompresses again from the start) — extract RomFS.img"
             ),
             Error::Identity { expected, found } => write!(
                 f,
-                "DirectArchive: le conteneur ne correspond plus au descripteur (attendu {expected}, trouvé {found})"
+                "DirectArchive: the container no longer matches the descriptor (expected {expected}, found {found})"
             ),
             Error::Config(e) => write!(f, "DirectArchive: configuration: {e}"),
-            Error::Read(e) => write!(f, "DirectArchive: lecture: {e}"),
-            Error::Worker(e) => write!(f, "DirectArchive: fil de décodage: {e}"),
+            Error::Read(e) => write!(f, "DirectArchive: reading: {e}"),
+            Error::Worker(e) => write!(f, "DirectArchive: decoding thread: {e}"),
         }
     }
 }
@@ -511,13 +510,13 @@ impl DirectRomFs {
     ) -> Result<DirectRomFs, Error> {
         if !cfg.block.is_power_of_two() || cfg.block < 4096 {
             return Err(Error::Config(format!(
-                "bloc de {} octets (puissance de deux >= 4096)",
+                "block of {} bytes (power of two >= 4096)",
                 cfg.block
             )));
         }
         if cfg.cache_blocks < 4 {
             return Err(Error::Config(format!(
-                "cache de {} blocs (au moins 4)",
+                "cache of {} blocks (at least 4)",
                 cfg.cache_blocks
             )));
         }
@@ -546,7 +545,7 @@ impl DirectRomFs {
         };
         let wait = |r: mpsc::Receiver<Result<Identity, Error>>| -> Result<Identity, Error> {
             r.recv().map_err(|_| {
-                Error::Worker("le fil s'est arrêté avant d'ouvrir le conteneur".into())
+                Error::Worker("the thread stopped before opening the container".into())
             })?
         };
         // The first worker decides: identity, and whether the stream can take random reads at all.
@@ -713,8 +712,8 @@ impl DirectRomFs {
         match jobs.as_ref() {
             Some(tx) => tx
                 .send(block)
-                .map_err(|_| Error::Worker("plus aucun fil de décodage".into())),
-            None => Err(Error::Worker("montage fermé".into())),
+                .map_err(|_| Error::Worker("no decoding thread left".into())),
+            None => Err(Error::Worker("mount closed".into())),
         }
     }
 
@@ -792,7 +791,7 @@ impl DirectRomFs {
             for b in asked {
                 c.readahead.fetch_add(1, Ordering::Relaxed);
                 if self.send(b).is_err() {
-                    self.shared.insert(b, Err("montage fermé".into()));
+                    self.shared.insert(b, Err("mount closed".into()));
                 }
             }
         }
@@ -827,7 +826,7 @@ impl DirectRomFs {
                         }
                     }
                     return Err(Error::Read(format!(
-                        "bloc {b} (0x{:x}): {e}",
+                        "block {b} (0x{:x}): {e}",
                         b * self.block
                     )));
                 }

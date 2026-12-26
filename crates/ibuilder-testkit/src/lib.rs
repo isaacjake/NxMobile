@@ -438,7 +438,7 @@ mod tests {
             std::env::remove_var(STRICT_ENV);
         }
         skip("the Grizzy ExeFS\nis not at /x");
-        assert!(!have(dir.join("absent")));
+        assert!(!have(dir.join("missing")));
         let text = fs::read_to_string(&log).unwrap();
         let rows: Vec<Vec<&str>> = text.lines().map(|l| l.split('\t').collect()).collect();
         assert_eq!(rows.len(), 2, "{text}");
@@ -448,7 +448,7 @@ mod tests {
             rows[0][2], "the Grizzy ExeFS is not at /x",
             "a newline in a reason would break the one-line format"
         );
-        assert!(rows[1][2].contains("absent") && rows[1][2].contains("not on this machine"));
+        assert!(rows[1][2].contains("missing") && rows[1][2].contains("not on this machine"));
         assert!(have(&dir), "a fixture that is there is not a skip");
         // strict: the same call panics (and still logs)
         unsafe { std::env::set_var(STRICT_ENV, "1") };

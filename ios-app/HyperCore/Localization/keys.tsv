@@ -2095,7 +2095,7 @@ Localizable	Système (%@)	Système (%@)	%@	translate	Settings/SettingsHome.swift
 Localizable	Sélecteur	Sélecteur	-	translate	Settings/SettingsView.swift:230
 Localizable	Sérieux	Sérieux	-	translate	Engine/SessionTelemetry.swift:36; Library/GameSettingsCard.swift:1067
 Localizable	TV : rendu plus net, plus gourmand en GPU	TV : rendu plus net, plus gourmand en GPU	-	translate	Build/PlayerView.swift:804
-Localizable	Ta manette est branchée. L'engrenage ouvre le menu du jeu.	Ta manette est branchée. L'engrenage ouvre le menu du jeu.	-	translate	External/GameScreen.swift:332
+Localizable	Ta manette est branchée. Le bouton réglages ouvre le menu du jeu.	Ta manette est branchée. Le bouton réglages ouvre le menu du jeu.	-	translate	External/GameScreen.swift:332
 Localizable	Ta progression reste sur cet %@. Au lancement d'une partie, une copie se fait aussi toute seule si la sauvegarde a changé ; les 5 dernières copies auto sont gardées.	Ta progression reste sur cet %@. Au lancement d'une partie, une copie se fait aussi toute seule si la sauvegarde a changé ; les 5 dernières copies auto sont gardées.	%@	translate	Player/PlayerSheets.swift:28
 Localizable	Tables plus récentes	Tables plus récentes	-	translate	Settings/UpstreamProfilesCard.swift:78; Settings/UpstreamProfilesCard.swift:80
 Localizable	Tactile	Tactile	-	translate	Build/PlayerView.swift:916

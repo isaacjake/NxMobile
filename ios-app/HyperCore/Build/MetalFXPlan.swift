@@ -223,13 +223,13 @@ struct MetalFXColorPipeline: Equatable {
     /// `nil` when the pair is coherent; the sentence to log otherwise.
     var violation: String? {
         if inputFormat.isSRGB != outputFormat.isSRGB {
-            return "entrée \(inputFormat.shortName) et sortie \(outputFormat.shortName) : un seul côté porte la courbe sRGB"
+            return "input \(inputFormat.shortName) and output \(outputFormat.shortName): only one side carries the sRGB curve"
         }
         if space == .perceptual && (inputFormat.isSRGB || outputFormat.isSRGB) {
-            return "mode perceptual avec un format sRGB : la courbe serait appliquée deux fois"
+            return "perceptual mode with an sRGB format: the curve would be applied twice"
         }
         if space == .linear && (inputFormat.isSRGB || outputFormat.isSRGB) {
-            return "mode linear avec un format sRGB : les valeurs ne sont pas linéaires"
+            return "linear mode with an sRGB format: the values are not linear"
         }
         return nil
     }
@@ -287,21 +287,21 @@ struct MetalFXPlan: Equatable {
         guard requested.usesScaler else {
             return MetalFXPlan(requested: requested, mode: .off, geometry: geometry, color: nil,
                                drawableFormat: drawableFormat,
-                               reason: "drapeau MetalFX inactif : rendu direct du jeu")
+                               reason: "MetalFX flag off: direct rendering of the game")
         }
         guard let color = MetalFXColorPipeline.resolve(for: drawableFormat) else {
             return MetalFXPlan(requested: requested, mode: .off, geometry: geometry, color: nil,
                                drawableFormat: drawableFormat,
-                               reason: "format \(drawableFormat.shortName) : aucun couple entrée/sortie cohérent en gamma, scaler refusé")
+                               reason: "format \(drawableFormat.shortName): no gamma-consistent input/output pair, scaler refused")
         }
         if requested == .a2Direct && !geometry.fillsDrawable {
             return MetalFXPlan(requested: requested, mode: .a1Pillarbox, geometry: geometry, color: color,
                                drawableFormat: drawableFormat,
-                               reason: "A2 exige que l'image remplisse le drawable (bandes \(geometry.barsLeft)/\(geometry.barsRight)/\(geometry.barsTop)/\(geometry.barsBottom)) : A1 retenu")
+                               reason: "A2 needs the image to fill the drawable (bars \(geometry.barsLeft)/\(geometry.barsRight)/\(geometry.barsTop)/\(geometry.barsBottom)): A1 kept")
         }
         let reason = requested == .a2Direct
-            ? "A2 : le scaler écrit le drawable, framebufferOnly = NON"
-            : "A1 : image \(geometry.width)×\(geometry.height) dans mfxOutTex, passe finale 1:1, framebufferOnly = OUI"
+            ? "A2: the scaler writes the drawable, framebufferOnly = NO"
+            : "A1: image \(geometry.width)×\(geometry.height) in mfxOutTex, final 1:1 pass, framebufferOnly = YES"
         return MetalFXPlan(requested: requested, mode: requested, geometry: geometry, color: color,
                            drawableFormat: drawableFormat, reason: reason)
     }
@@ -354,10 +354,10 @@ enum MetalFXPresenter {
 
         var description: String {
             switch self {
-            case .noDevice: "aucun GPU Metal"
+            case .noDevice: "no Metal GPU"
             case .shader(let why): "shader : \(why)"
             case .sourceSize(let expected, let got): "mfxOutTex \(got) ≠ rectangle \(expected)"
-            case .formatMismatch(let s, let d): "formats incohérents : \(s.shortName) → \(d.shortName)"
+            case .formatMismatch(let s, let d): "inconsistent formats: \(s.shortName) → \(d.shortName)"
             }
         }
     }

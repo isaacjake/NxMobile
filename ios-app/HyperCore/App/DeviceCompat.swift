@@ -52,7 +52,7 @@ enum DeviceCompat {
             // a made-up device that is fine, then the one defect asked for
             r.osMajor = 26; r.metal4 = true; r.bcTextures = true; r.memoryBytes = 8_000_000_000
             switch s {
-            case "old": r.osMajor = 18; r.osVersion = "18.5 (simulé)"; r.metal4 = nil
+            case "old": r.osMajor = 18; r.osVersion = "18.5 (simulated)"; r.metal4 = nil
             case "nometal4": r.metal4 = false
             case "nobc": r.bcTextures = false
             case "lowram": r.memoryBytes = 4_000_000_000
@@ -126,15 +126,15 @@ enum DeviceCompat {
         let r = report
         func yn(_ b: Bool?) -> String { b.map { $0 ? "oui" : "non" } ?? "inconnu" }
         var lines = [
-            "appareil : \(r.model) · iOS \(r.osVersion)",
+            "device: \(r.model) · iOS \(r.osVersion)",
             "GPU : \(r.gpuName) · Metal 4 : \(yn(r.metal4)) · textures BC : \(yn(r.bcTextures))",
-            String(format: "mémoire : %.1f Go", Double(r.memoryBytes) / 1e9),
+            String(format: "memory: %.1f GB", Double(r.memoryBytes) / 1e9),
         ]
-        if let why = blockReason { lines.append("VERDICT : les jeux ne peuvent PAS tourner — \(why)") }
-        else { lines.append("verdict : les jeux peuvent tourner" + (notes.isEmpty ? "" : " (avec réserves)")) }
+        if let why = blockReason { lines.append("VERDICT: games CANNOT run — \(why)") }
+        else { lines.append("verdict: games can run" + (notes.isEmpty ? "" : " (with reservations)")) }
         lines.append(contentsOf: notes.map { "note : \($0)" })
-        if let s = simulated { lines.append("(verdict simulé : -simulateCompat \(s))") }
-        else if isSimulator { lines.append("(simulateur : le GPU du simulateur ne compte pas, ni Build ni Jouer ne sont bloqués)") }
+        if let s = simulated { lines.append("(simulated verdict: -simulateCompat \(s))") }
+        else if isSimulator { lines.append("(simulator: the simulator's GPU does not count, neither Build nor Play is blocked)") }
         return lines.joined(separator: "\n")
     }
 
@@ -143,7 +143,7 @@ enum DeviceCompat {
         let text = reportText
         for line in text.split(separator: "\n") {
             NSLog("[compat] %@", String(line))
-            RunJournal.app("compatibilité — \(line)")
+            RunJournal.app("compatibility — \(line)")
         }
         let dir = Engine.documents.appendingPathComponent(".diag", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

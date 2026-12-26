@@ -35,7 +35,7 @@ async fn make_dirs(sftp: &SftpSession, dir: &str) -> Result<()> {
         match tokio::time::timeout(STEP_TIMEOUT, sftp.metadata(cur.as_str())).await {
             Ok(Ok(_)) => break,
             Ok(Err(_)) => {}
-            Err(_) => return Err(Error::Timeout("dossier")),
+            Err(_) => return Err(Error::Timeout("folder")),
         }
         missing.push(cur.clone());
         match cur.rfind('/') {
@@ -46,8 +46,8 @@ async fn make_dirs(sftp: &SftpSession, dir: &str) -> Result<()> {
     for d in missing.iter().rev() {
         tokio::time::timeout(STEP_TIMEOUT, sftp.create_dir(d.as_str()))
             .await
-            .map_err(|_| Error::Timeout("dossier"))?
-            .map_err(|e| write_err(&format!("créer le dossier {d}"), &e.to_string()))?;
+            .map_err(|_| Error::Timeout("folder"))?
+            .map_err(|e| write_err(&format!("create folder {d}"), &e.to_string()))?;
     }
     Ok(())
 }
@@ -87,7 +87,7 @@ async fn write_failed(sftp: &SftpSession, dir: &str, remote: &str, need: u64, te
     if low.starts_with("failure") {
         return Error::NoSpace { need, free };
     }
-    Error::Sftp(format!("écriture sur {remote} : {text}"))
+    Error::Sftp(format!("writing to {remote}: {text}"))
 }
 
 /// After a write that failed, the part may hold writes that came after the failed one (a server goes on with the requests already in flight): only what is
@@ -128,14 +128,14 @@ pub fn upload(
     let remote = remote.trim();
     if let Some(name) = never_leaves(local) {
         return Err(Error::Bad(format!(
-            "{name} ne part jamais de l'iPhone : envoi refusé"
+            "{name} never leaves the iPhone: sending refused"
         )));
     }
     if remote.is_empty() || remote.ends_with('/') {
-        return Err(Error::Bad("chemin distant manquant".into()));
+        return Err(Error::Bad("remote path missing".into()));
     }
     let mut src = std::fs::File::open(local)
-        .map_err(|e| Error::Io(format!("lecture impossible : {} ({e})", local.display())))?;
+        .map_err(|e| Error::Io(format!("could not read: {} ({e})", local.display())))?;
     let total = src.metadata().map_err(io_err)?.len();
     let part = format!("{remote}.part");
     let dir = remote
@@ -188,8 +188,8 @@ pub fn upload(
         let mut out =
             tokio::time::timeout(STEP_TIMEOUT, sftp.open_with_flags(part.as_str(), flags))
                 .await
-                .map_err(|_| Error::Timeout("ouverture"))?
-                .map_err(|e| write_err(&format!("ouvrir {part}"), &e.to_string()))?;
+                .map_err(|_| Error::Timeout("opening"))?
+                .map_err(|e| write_err(&format!("opening {part}"), &e.to_string()))?;
         out.seek(SeekFrom::Start(have)).await.map_err(io_err)?;
         src.seek(SeekFrom::Start(have)).map_err(io_err)?;
         let mut buf = vec![0u8; CHUNK];
@@ -208,11 +208,11 @@ pub fn upload(
             }
             let want = CHUNK.min((total - done) as usize);
             src.read_exact(&mut buf[..want])
-                .map_err(|e| Error::Io(format!("lecture interrompue : {e}")))?;
+                .map_err(|e| Error::Io(format!("read interrupted: {e}")))?;
             let sent =
                 tokio::time::timeout(Duration::from_secs(60), out.write_all(&buf[..want])).await;
             match sent {
-                Err(_) => return Err(Error::Timeout("écriture")),
+                Err(_) => return Err(Error::Timeout("writing")),
                 Ok(Err(e)) => {
                     let _ = tokio::time::timeout(Duration::from_secs(5), out.shutdown()).await;
                     drop(out);
@@ -226,7 +226,7 @@ pub fn upload(
             done += want as u64;
             if done - checkpoint >= CHECKPOINT {
                 match tokio::time::timeout(Duration::from_secs(120), out.flush()).await {
-                    Err(_) => return Err(Error::Timeout("écriture")),
+                    Err(_) => return Err(Error::Timeout("writing")),
                     Ok(Err(e)) => {
                         let _ = tokio::time::timeout(Duration::from_secs(5), out.shutdown()).await;
                         drop(out);
@@ -246,7 +246,7 @@ pub fn upload(
         }
         // the acknowledgements still in flight: a write the server refused shows here
         match tokio::time::timeout(Duration::from_secs(120), out.shutdown()).await {
-            Err(_) => return Err(Error::Timeout("fin de l'écriture")),
+            Err(_) => return Err(Error::Timeout("finishing the write")),
             Ok(Err(e)) => {
                 drop(out);
                 let err =
@@ -259,28 +259,28 @@ pub fn upload(
         drop(out);
         let there = tokio::time::timeout(STEP_TIMEOUT, sftp.metadata(part.as_str()))
             .await
-            .map_err(|_| Error::Timeout("contrôle"))?
+            .map_err(|_| Error::Timeout("check"))?
             .map(|m| m.len())
             .map_err(|e| Error::Sftp(e.to_string()))?;
         if there != total {
             return Err(Error::Sftp(format!(
-                "la NAS n'a gardé que {there} octets sur {total} : relance l'envoi (il reprendra)"
+                "the NAS only kept {there} bytes of {total}: start the upload again (it will resume)"
             )));
         }
         progress(total, total);
         // the old file goes only now that the new one is whole
         let renamed = tokio::time::timeout(STEP_TIMEOUT, sftp.posix_rename(part.as_str(), remote))
             .await
-            .map_err(|_| Error::Timeout("renommage"))?;
+            .map_err(|_| Error::Timeout("renaming"))?;
         if !matches!(renamed, Ok(true)) {
             if sftp.try_exists(remote).await.unwrap_or(false) {
                 sftp.remove_file(remote)
                     .await
-                    .map_err(|e| write_err(&format!("remplacer {remote}"), &e.to_string()))?;
+                    .map_err(|e| write_err(&format!("replacing {remote}"), &e.to_string()))?;
             }
             sftp.rename(part.as_str(), remote)
                 .await
-                .map_err(|e| write_err(&format!("renommer {part}"), &e.to_string()))?;
+                .map_err(|e| write_err(&format!("renaming {part}"), &e.to_string()))?;
         }
         let _ = sftp.close().await;
         let _ = h
@@ -312,12 +312,12 @@ impl Connection {
         let (file, size) = self.rt.block_on(async {
             let size = tokio::time::timeout(STEP_TIMEOUT, self.sftp.metadata(remote))
                 .await
-                .map_err(|_| Error::Timeout("fichier"))?
+                .map_err(|_| Error::Timeout("file"))?
                 .map_err(|e| Error::Sftp(e.to_string()))?
                 .len();
             let file = tokio::time::timeout(STEP_TIMEOUT, self.sftp.open(remote))
                 .await
-                .map_err(|_| Error::Timeout("ouverture"))?
+                .map_err(|_| Error::Timeout("opening"))?
                 .map_err(|e| Error::Sftp(e.to_string()))?;
             Ok::<_, Error>((file, size))
         })?;
@@ -389,7 +389,7 @@ impl RemoteReader {
             while got < len {
                 let n = tokio::time::timeout(STEP_TIMEOUT, file.read(&mut out[got..]))
                     .await
-                    .map_err(|_| Error::Timeout("lecture"))?
+                    .map_err(|_| Error::Timeout("reading"))?
                     .map_err(io_err)?;
                 if n == 0 {
                     break;

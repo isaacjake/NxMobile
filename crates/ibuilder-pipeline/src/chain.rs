@@ -880,7 +880,7 @@ pub fn reassemble_only(ctx: &mut Ctx) -> Result<ChainReport> {
         .join("flat");
     if !flat.is_dir() {
         return Err(PipelineError::failed(
-            "ré-assemblage rapide impossible : extract/flat est absent (construis le jeu d'abord)",
+            "quick reassembly not possible: extract/flat is missing (build the game first)",
         ));
     }
     let _ = crate::settings::apply_game_settings(ctx);

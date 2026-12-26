@@ -90,7 +90,7 @@ impl Compiler for CallbackCompiler {
         }
     }
     fn label(&self) -> String {
-        "l'app".into()
+        "the app".into()
     }
 }
 
@@ -309,20 +309,18 @@ pub unsafe extern "C" fn ibuilder_prepare_start(
             return E_BAD_ARG;
         }
         if ibuilder_pipeline::sys::boot::game_in_process() {
-            set_error(
-                "une partie est en cours dans cette app : la préparation des shaders attend la fin",
-            );
+            set_error("a game is running in this app: shader preparation waits for it to end");
             return E_BUSY;
         }
         let mut slot = JOB.lock().unwrap();
         if let Some(j) = slot.as_ref()
             && !j.finished()
         {
-            set_error("une préparation est déjà en cours");
+            set_error("a preparation is already running");
             return E_BUSY;
         }
         let Some(cb) = *COMPILER.lock().unwrap() else {
-            set_error("l'app n'a pas donné de fonction de compilation Metal à la préparation");
+            set_error("the app did not give the preparation a Metal compile function");
             return E_PREPARE;
         };
         let mut p = prepare::plan(Path::new(&docs), Path::new(&root), &tid, &chain);
@@ -334,7 +332,7 @@ pub unsafe extern "C" fn ibuilder_prepare_start(
             p.restrict_to_start();
             if p.items.is_empty() {
                 set_error(
-                    "ce jeu n'a pas de liste pour le début du jeu (ni bibliothèque jouée, ni vue en test) : prépare-le en entier",
+                    "this game has no list for its opening (no played library, not seen in testing): prepare all of it",
                 );
                 return E_PREPARE;
             }

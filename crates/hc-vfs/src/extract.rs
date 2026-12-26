@@ -250,41 +250,36 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Io(e) => write!(f, "lecture: {e}"),
-            Error::Container(e) => write!(f, "conteneur: {e}"),
+            Error::Io(e) => write!(f, "reading: {e}"),
+            Error::Container(e) => write!(f, "container: {e}"),
             Error::Nca(e) => write!(f, "NCA: {e}"),
             Error::Ncz(e) => write!(f, "NCZ: {e}"),
             Error::RomFs(e) => write!(f, "RomFS: {e}"),
             Error::CtrEx(e) => write!(f, "CTR-Ex: {e}"),
             Error::Sparse(e) => write!(f, "{e}"),
-            Error::NoKey(k) => write!(f, "clé absente de prod.keys: {k}"),
-            Error::NoProgram => write!(f, "aucune NCA programme (ContentType 0) dans le conteneur"),
-            Error::NoExeFs(n) => write!(
-                f,
-                "{n}: aucune section PartitionFS (ExeFS sous forme de PFS0)"
-            ),
+            Error::NoKey(k) => write!(f, "key missing from prod.keys: {k}"),
+            Error::NoProgram => write!(f, "no program NCA (ContentType 0) in the container"),
+            Error::NoExeFs(n) => write!(f, "{n}: no PartitionFS section (ExeFS as a PFS0)"),
             Error::ExeFsEmpty(n) => write!(
                 f,
-                "{n}: ExeFS vide (section entièrement en zéros) — ce titre ne fournit son ExeFS \
-                 que dans sa mise à jour ; extraire avec extract_with_update (base + update)"
+                "{n}: empty ExeFS (section entirely zeros) — this title only provides its ExeFS in its update; extract with extract_with_update (base + update)"
             ),
-            Error::NoRomFs(n) => write!(f, "{n}: aucune section RomFS lisible"),
-            Error::Unsupported(what) => write!(f, "non pris en charge: {what}"),
+            Error::NoRomFs(n) => write!(f, "{n}: no readable RomFS section"),
+            Error::Unsupported(what) => write!(f, "not supported: {what}"),
             Error::UnsupportedSkipLayerHash {
                 nca,
                 section,
                 encryption,
             } => write!(
                 f,
-                "{nca}: section {section} chiffrée en {encryption} [14.0.0+] — non prise en charge \
-                 (couches de hachage en clair, jamais rencontré dans le corpus)"
+                "{nca}: section {section} encrypted as {encryption} [14.0.0+] — not supported (hash layers in clear, never seen in the corpus)"
             ),
             Error::ExeFsHash {
                 nca,
                 section,
                 error,
             } => {
-                write!(f, "{nca}: ExeFS (section {section}) INVALIDE — {error}")
+                write!(f, "{nca}: ExeFS (section {section}) INVALID — {error}")
             }
             Error::Bad(what) => write!(f, "{what}"),
             Error::NoSuchTitle {
@@ -292,9 +287,9 @@ impl fmt::Display for Error {
                 applications,
             } => write!(
                 f,
-                "aucune NCA programme du titre {title:016X} dans le conteneur ; applications : {}",
+                "no program NCA for title {title:016X} in the container; applications: {}",
                 if applications.is_empty() {
-                    "aucune (pas de CNMT de base)".to_string()
+                    "none (no base CNMT)".to_string()
                 } else {
                     applications
                         .iter()
@@ -618,7 +613,7 @@ impl Ticket {
     ) -> Result<[u8; 16], Error> {
         if self.size < TICKET_RIGHTS_ID_AT + 16 {
             return Err(Error::Bad(format!(
-                "ticket .tik trop court ({:#x} octets)",
+                ".tik ticket too short ({:#x} bytes)",
                 self.size
             )));
         }
@@ -626,8 +621,7 @@ impl Ticket {
         f.read_exact_at(&mut kind, self.offset + TICKET_TITLE_KEY_TYPE_AT)?;
         if kind[0] != 0 {
             return Err(Error::Unsupported(format!(
-                "ticket personnalisé (title_key_type = {}) : seul un ticket commun est lisible, \
-                 la clé titre d'un ticket personnalisé est chiffrée pour une console",
+                "personalized ticket (title_key_type = {}): only a common ticket can be read, the title key of a personalized ticket is encrypted for one console",
                 kind[0]
             )));
         }
@@ -637,7 +631,7 @@ impl Ticket {
             && id != rights_id
         {
             return Err(Error::Bad(format!(
-                "ticket .tik pour le rights id {}, pas celui de la NCA ({})",
+                ".tik ticket for rights id {}, not the NCA's ({})",
                 crate::hierarchical_sha256::hex(&id),
                 crate::hierarchical_sha256::hex(&rights_id)
             )));
@@ -681,7 +675,7 @@ fn pfs_table(f: &File, at: u64, end: u64) -> Result<Pfs0, Error> {
     let names = u32::from_le_bytes(head[8..12].try_into().unwrap()) as u64;
     let need = 0x10 + 0x18 * count + names;
     if need > MAX_SNIFF {
-        return Err(Error::Bad(format!("table PFS0 de {need} octets, refusée")));
+        return Err(Error::Bad(format!("PFS0 table of {need} bytes, refused")));
     }
     let mut table = vec![0u8; need as usize];
     f.read_exact_at(&mut table, at)?;
@@ -696,7 +690,7 @@ fn hfs_table(f: &File, at: u64, end: u64) -> Result<hfs0::Hfs0, Error> {
     let names = u32::from_le_bytes(head[8..12].try_into().unwrap()) as u64;
     let need = 0x10 + 0x40 * count + names;
     if need > MAX_SNIFF {
-        return Err(Error::Bad(format!("table HFS0 de {need} octets, refusée")));
+        return Err(Error::Bad(format!("HFS0 table of {need} bytes, refused")));
     }
     let mut table = vec![0u8; need as usize];
     f.read_exact_at(&mut table, at)?;
@@ -735,14 +729,14 @@ fn read_nsp(f: &File, len: u64, opts: &Options<'_>) -> Result<Pack, Error> {
         }
     }
     opts.say(format!(
-        "extract: NSP — {} entrées, {} NCA ({} compressées), ticket {}",
+        "extract: NSP — {} entries, {} NCA ({} compressed), ticket {}",
         pfs.entries.len(),
         ncas.len(),
         ncas.iter().filter(|n| n.ncz).count(),
         if ticket.is_some() {
-            "présent"
+            "present"
         } else {
-            "absent"
+            "missing"
         }
     ));
     Ok(Pack {
@@ -759,7 +753,7 @@ fn read_xci(f: &File, len: u64, root: u64, opts: &Options<'_>) -> Result<Pack, E
     let top = hfs_table(f, root, len)?;
     let names: Vec<&str> = top.partitions.iter().map(|p| p.name.as_str()).collect();
     opts.say(format!(
-        "extract: XCI — HFS0 racine à 0x{root:x}, partitions {}",
+        "extract: XCI — root HFS0 at 0x{root:x}, partitions {}",
         names.join(", ")
     ));
 
@@ -771,7 +765,7 @@ fn read_xci(f: &File, len: u64, root: u64, opts: &Options<'_>) -> Result<Pack, E
         let inner = match hfs_table(f, p.offset, p.offset + p.size) {
             Ok(h) => h,
             Err(e) => {
-                opts.say(format!("extract: [{}] table illisible ({e})", p.name));
+                opts.say(format!("extract: [{}] unreadable table ({e})", p.name));
                 continue;
             }
         };
@@ -805,7 +799,7 @@ fn read_xci(f: &File, len: u64, root: u64, opts: &Options<'_>) -> Result<Pack, E
             }
         }
         opts.say(format!(
-            "extract: [{}] {} fichiers",
+            "extract: [{}] {} files",
             p.name,
             inner.partitions.len()
         ));
@@ -818,7 +812,7 @@ fn read_xci(f: &File, len: u64, root: u64, opts: &Options<'_>) -> Result<Pack, E
         .iter()
         .find_map(|wanted| parts.iter().find(|(n, v)| n == wanted && !v.is_empty()))
         .or_else(|| parts.iter().find(|(_, v)| !v.is_empty()))
-        .ok_or_else(|| Error::Bad("XCI: aucune partition ne contient de NCA".into()))?;
+        .ok_or_else(|| Error::Bad("XCI: no partition contains an NCA".into()))?;
     opts.say(format!(
         "extract: XCI — partition {} retenue ({} NCA)",
         chosen.0,
@@ -827,7 +821,7 @@ fn read_xci(f: &File, len: u64, root: u64, opts: &Options<'_>) -> Result<Pack, E
     let compressed = chosen.1.iter().filter(|n| n.ncz).count();
     if compressed > 0 {
         opts.say(format!(
-            "extract: XCZ — {compressed} .ncz (zstd), lus comme une NCA virtuelle"
+            "extract: XCZ — {compressed} .ncz (zstd), read as a virtual NCA"
         ));
     }
     Ok(Pack {
@@ -916,7 +910,7 @@ fn skip_layer_hash_boundary(fs: &[u8], section: Section) -> Result<u64, Error> {
             let ivfc =
                 romfs::Ivfc::parse(&fs[8..8 + romfs::IVFC_SUPERBLOCK_LEN]).ok_or_else(|| {
                     Error::Bad(format!(
-                        "section {} SkipLayerHash sans superbloc IVFC",
+                        "section {} SkipLayerHash without an IVFC superblock",
                         section.index
                     ))
                 })?;
@@ -925,7 +919,7 @@ fn skip_layer_hash_boundary(fs: &[u8], section: Section) -> Result<u64, Error> {
         1 => {
             let h = HierarchicalSha256::parse(fs).map_err(|e| {
                 Error::Bad(format!(
-                    "section {} SkipLayerHash sans table HierarchicalSha256: {e}",
+                    "section {} SkipLayerHash without a HierarchicalSha256 table: {e}",
                     section.index
                 ))
             })?;
@@ -948,7 +942,7 @@ fn section_key(
         return Ok(k);
     }
     let ticket = ticket.ok_or(Error::NoKey(
-        "ticket .tik (NCA à rights id sans ticket dans le conteneur)",
+        ".tik ticket (NCA with a rights id and no ticket in the container)",
     ))?;
     ticket.read_title_key(f, keys, header.master_revision(), header.rights_id())
 }
@@ -973,8 +967,7 @@ impl<'a> SectionReader<'a> {
                 generation,
                 title: format!("{} ({:016X})", nca.r.name, nca.h.title_id),
                 why: format!(
-                    "section {} ouverte par le lecteur contigu (ExeFS/CNMT) : un remap sparse y est \
-                     impossible",
+                    "section {} opened by the contiguous reader (ExeFS/CNMT): a sparse remap is not possible there",
                     section.index
                 ),
             }));
@@ -992,7 +985,7 @@ impl<'a> SectionReader<'a> {
                 .is_none_or(|end| end > nca.r.size)
         {
             return Err(Error::Bad(format!(
-                "{}: section {} (0x{:x}+0x{:x}) hors de l'entrée ({} octets)",
+                "{}: section {} (0x{:x}+0x{:x}) outside the entry ({} bytes)",
                 nca.r.name,
                 section.index,
                 section.offset(),
@@ -1025,13 +1018,13 @@ impl<'a> SectionReader<'a> {
                     let table = &patch.aes_ctr_ex;
                     if table.size == 0 || table.size > MAX_TABLE {
                         return Err(Error::Unsupported(format!(
-                            "{}: table BKTR de {} octets",
+                            "{}: BKTR table of {} bytes",
                             nca.r.name, table.size
                         )));
                     }
                     if table.offset.saturating_add(table.size) > section.size() {
                         return Err(Error::Bad(format!(
-                            "{}: table BKTR (0x{:x}+0x{:x}) hors de la section",
+                            "{}: BKTR table (0x{:x}+0x{:x}) outside the section",
                             nca.r.name, table.offset, table.size
                         )));
                     }
@@ -1047,7 +1040,7 @@ impl<'a> SectionReader<'a> {
                 }
                 other => {
                     return Err(Error::Unsupported(format!(
-                        "{}: section {} chiffrée en {}",
+                        "{}: section {} encrypted as {}",
                         nca.r.name,
                         section.index,
                         EncryptionType::from_byte(other)
@@ -1130,7 +1123,7 @@ impl<'a> SectionReader<'a> {
             .is_none_or(|end| end > self.section.size())
         {
             return Err(Error::Bad(format!(
-                "lecture de 0x{rel:x}+0x{len:x} hors de la section ({} octets)",
+                "read of 0x{rel:x}+0x{len:x} outside the section ({} bytes)",
                 self.section.size()
             )));
         }
@@ -1153,7 +1146,7 @@ impl<'a> SectionReader<'a> {
             let n = (len - done).min(CHUNK as u64) as usize;
             let at = rel
                 .checked_add(done)
-                .ok_or_else(|| Error::Bad(format!("lecture de 0x{rel:x}+0x{len:x} : déborde")))?;
+                .ok_or_else(|| Error::Bad(format!("read of 0x{rel:x}+0x{len:x}: overflows")))?;
             let base = at - at % align;
             let skip = (at - base) as usize;
             let span = skip + n;
@@ -1167,7 +1160,7 @@ impl<'a> SectionReader<'a> {
                 .is_none_or(|end| end > self.section.size())
             {
                 return Err(Error::Bad(format!(
-                    "lecture de 0x{at:x}+0x{n:x} hors de la section ({} octets)",
+                    "read of 0x{at:x}+0x{n:x} outside the section ({} bytes)",
                     self.section.size()
                 )));
             }
@@ -1295,13 +1288,12 @@ fn parse_compression(
     }
     if table_size > MAX_TABLE {
         return Err(Error::Unsupported(format!(
-            "table de compression de {table_size} octets"
+            "compression table of {table_size} bytes"
         )));
     }
     if table_size < BKTR_NODE as u64 {
         return Err(Error::Bad(format!(
-            "table de compression de 0x{table_size:x} octets : plus courte qu'un nœud d'offsets \
-             (0x{BKTR_NODE:x})"
+            "compression table of 0x{table_size:x} bytes: shorter than an offset node (0x{BKTR_NODE:x})"
         )));
     }
     // Only the offset node is read first: it alone says how many entry nodes exist, and `table_size`
@@ -1309,21 +1301,20 @@ fn parse_compression(
     let table_at = hash_start
         .checked_add(table_off)
         .and_then(|at| at.checked_add(BKTR_NODE as u64).map(|_| at))
-        .ok_or_else(|| Error::Bad("table de compression : offset qui déborde".into()))?;
+        .ok_or_else(|| Error::Bad("compression table: offset that overflows".into()))?;
     let mut table = read_bytes(table_at, BKTR_NODE)?;
     let le32 = |at: usize| u32::from_le_bytes(table[at..at + 4].try_into().unwrap());
     let sets = le32(4) as usize;
     let len = u64::from_le_bytes(table[8..16].try_into().unwrap());
     if le32(0) != 0 || sets == 0 || len == 0 {
-        return Err(Error::Bad("nœud d'offsets de compression invalide".into()));
+        return Err(Error::Bad("invalid compression offset node".into()));
     }
     let tree_bytes = (BKTR_NODE as u64)
         .checked_mul(1 + sets as u64)
-        .ok_or_else(|| Error::Bad("table de compression : nombre de nœuds qui déborde".into()))?;
+        .ok_or_else(|| Error::Bad("compression table: node count that overflows".into()))?;
     if tree_bytes > table_size {
         return Err(Error::Bad(format!(
-            "table de compression : {sets} jeux d'entrées demandent 0x{tree_bytes:x} octets, \
-             table_size = 0x{table_size:x} — table_size ne peut pas compter les nœuds"
+            "compression table: {sets} entry sets need 0x{tree_bytes:x} bytes, table_size = 0x{table_size:x} — table_size cannot count the nodes"
         )));
     }
     // `count` is a `u32` of the header, only compared with the entries after the walk: one that
@@ -1331,7 +1322,7 @@ fn parse_compression(
     let capacity = (BKTR_NODE - 0x10) / BKTR_ENTRY;
     if count as u64 > sets as u64 * capacity as u64 {
         return Err(Error::Bad(format!(
-            "table de compression : {count} entrées annoncées, {sets} nœuds en tiennent au plus {}",
+            "compression table: {count} entries declared, {sets} nodes hold at most {}",
             sets as u64 * capacity as u64
         )));
     }
@@ -1343,9 +1334,7 @@ fn parse_compression(
         let node = &table[BKTR_NODE * (1 + set)..BKTR_NODE * (2 + set)];
         let n = u32::from_le_bytes(node[4..8].try_into().unwrap()) as usize;
         if u32::from_le_bytes(node[0..4].try_into().unwrap()) as usize != set || n > capacity {
-            return Err(Error::Bad(format!(
-                "nœud d'entrées de compression {set} invalide"
-            )));
+            return Err(Error::Bad(format!("invalid compression entry node {set}")));
         }
         for i in 0..n {
             let e = 0x10 + i * BKTR_ENTRY;
@@ -1353,8 +1342,7 @@ fn parse_compression(
             // L2: strictly ascending, and every block starts inside the tree's own end offset.
             if virt >= len || previous.is_some_and(|p| virt <= p) {
                 return Err(Error::Bad(format!(
-                    "entrée de compression {} non croissante ou au-delà de la fin 0x{len:x} \
-                     (0x{virt:x})",
+                    "compression entry {} not increasing or past the end 0x{len:x} (0x{virt:x})",
                     entries.len()
                 )));
             }
@@ -1369,7 +1357,7 @@ fn parse_compression(
     }
     if entries.len() != count as usize {
         return Err(Error::Bad(format!(
-            "{} entrées de compression lues, {count} annoncées",
+            "{} compression entries read, {count} declared",
             entries.len()
         )));
     }
@@ -1389,7 +1377,7 @@ fn lz4_block(src: &[u8], out_len: usize) -> Result<Vec<u8>, Error> {
     let byte = |i: usize| -> Result<u8, Error> {
         src.get(i)
             .copied()
-            .ok_or_else(|| Error::Bad("bloc LZ4 tronqué".into()))
+            .ok_or_else(|| Error::Bad("truncated LZ4 block".into()))
     };
     loop {
         if i >= src.len() {
@@ -1409,12 +1397,12 @@ fn lz4_block(src: &[u8], out_len: usize) -> Result<Vec<u8>, Error> {
             }
         }
         if i + literals > src.len() {
-            return Err(Error::Bad("bloc LZ4: littéraux hors du bloc".into()));
+            return Err(Error::Bad("LZ4 block: literals outside the block".into()));
         }
         out.extend_from_slice(&src[i..i + literals]);
         i += literals;
         if out.len() > out_len {
-            return Err(Error::Bad(format!("bloc LZ4: plus de {out_len} octets")));
+            return Err(Error::Bad(format!("LZ4 block: more than {out_len} bytes")));
         }
         if i == src.len() {
             break; // the last sequence carries no match
@@ -1434,10 +1422,10 @@ fn lz4_block(src: &[u8], out_len: usize) -> Result<Vec<u8>, Error> {
         }
         matches += 4;
         if offset == 0 || offset > out.len() {
-            return Err(Error::Bad(format!("bloc LZ4: distance {offset} invalide")));
+            return Err(Error::Bad(format!("LZ4 block: invalid distance {offset}")));
         }
         if out.len() + matches > out_len {
-            return Err(Error::Bad(format!("bloc LZ4: plus de {out_len} octets")));
+            return Err(Error::Bad(format!("LZ4 block: more than {out_len} bytes")));
         }
         let from = out.len() - offset;
         for k in 0..matches {
@@ -1447,7 +1435,7 @@ fn lz4_block(src: &[u8], out_len: usize) -> Result<Vec<u8>, Error> {
     }
     if out.len() != out_len {
         return Err(Error::Bad(format!(
-            "bloc LZ4 de {} octets, {out_len} attendus",
+            "LZ4 block of {} bytes, {out_len} expected",
             out.len()
         )));
     }
@@ -1528,7 +1516,7 @@ fn copy_compressed_range(
 ) -> Result<u64, Error> {
     if rel.checked_add(len).is_none_or(|end| end > c.len) {
         return Err(Error::Bad(format!(
-            "lecture de 0x{rel:x}+0x{len:x} hors de l'image ({} octets)",
+            "read of 0x{rel:x}+0x{len:x} outside the image ({} bytes)",
             c.len
         )));
     }
@@ -1537,16 +1525,16 @@ fn copy_compressed_range(
         let at = rel + done;
         let (i, next) = c
             .find(at)
-            .ok_or_else(|| Error::Bad(format!("aucun bloc pour l'offset 0x{at:x}")))?;
+            .ok_or_else(|| Error::Bad(format!("no block for offset 0x{at:x}")))?;
         let n = (next - at).min(len - done);
         let e = c.entries[i];
         let from = at - e.virt;
         let span = next
             .checked_sub(e.virt)
-            .ok_or_else(|| Error::Bad(format!("bloc comprimé {i} de taille négative")))?;
+            .ok_or_else(|| Error::Bad(format!("compressed block {i} of negative size")))?;
         if from.checked_add(n).is_none_or(|end| end > span) {
             return Err(Error::Bad(format!(
-                "bloc 0x{:x} plus court qu'annoncé",
+                "block 0x{:x} shorter than declared",
                 e.virt
             )));
         }
@@ -1554,7 +1542,9 @@ fn copy_compressed_range(
             base.checked_add(e.phys)
                 .and_then(|p| p.checked_add(off))
                 .ok_or_else(|| {
-                    Error::Bad(format!("bloc comprimé {i} : offset physique qui déborde"))
+                    Error::Bad(format!(
+                        "compressed block {i}: physical offset that overflows"
+                    ))
                 })
         };
         match e.kind {
@@ -1575,8 +1565,7 @@ fn copy_compressed_range(
             3 => {
                 if e.phys_size > LZ4_STORED_MAX || span > LZ4_DECODED_MAX {
                     return Err(Error::Bad(format!(
-                        "bloc LZ4 {i} de 0x{:x} octets stockés pour 0x{span:x} décodés \
-                         (au plus 0x{LZ4_STORED_MAX:x} et 0x{LZ4_DECODED_MAX:x})",
+                        "LZ4 block {i} of 0x{:x} bytes stored for 0x{span:x} decoded (at most 0x{LZ4_STORED_MAX:x} and 0x{LZ4_DECODED_MAX:x})",
                         e.phys_size
                     )));
                 }
@@ -1584,7 +1573,7 @@ fn copy_compressed_range(
                 let data = lz4_block(&src, span as usize)?;
                 w.write_all(&data[from as usize..(from + n) as usize])?;
             }
-            k => return Err(Error::Unsupported(format!("bloc comprimé de type {k}"))),
+            k => return Err(Error::Unsupported(format!("compressed block of type {k}"))),
         }
         done += n;
     }
@@ -1629,7 +1618,7 @@ impl<'a> Image<'a> {
         let fs = &nca.h.raw[FS_HEADER_AT + section.index * FS_HEADER_STRIDE..][..FS_HEADER_LEN];
         let ivfc = romfs::Ivfc::parse(&fs[8..8 + romfs::IVFC_SUPERBLOCK_LEN]).ok_or_else(|| {
             Error::Bad(format!(
-                "{}: section {} sans superbloc IVFC",
+                "{}: section {} without an IVFC superblock",
                 nca.r.name, section.index
             ))
         })?;
@@ -1648,9 +1637,7 @@ impl<'a> Image<'a> {
             let title = format!("{} ({:016X})", nca.r.name, nca.h.title_id);
             crate::sparse::gate(&title, generation, opts.allows_unproven_sparse())?;
             opts.say(format!(
-                "extract: {title}: section {} sparse de génération {generation} — décodage forcé \
-                 (Options::allow_unproven_sparse / HC_VFS_ALLOW_UNPROVEN_SPARSE) : les plages \
-                 is_zero seront des zéros",
+                "extract: {title}: section {} sparse of generation {generation} — forced decoding (Options::allow_unproven_sparse / HC_VFS_ALLOW_UNPROVEN_SPARSE): the is_zero ranges will be zeros",
                 section.index
             ));
             return Self::open_sparse(f, nca, section, keys, ticket, fs, base, ivfc.data_len());
@@ -1668,13 +1655,13 @@ impl<'a> Image<'a> {
         };
         if len == 0 {
             return Err(Error::Bad(format!(
-                "{}: section {} vide",
+                "{}: section {} empty",
                 nca.r.name, section.index
             )));
         }
         let end = base.checked_add(len).ok_or_else(|| {
             Error::Bad(format!(
-                "{}: section {} IVFC déborde (base=0x{:x} len=0x{:x})",
+                "{}: section {} IVFC overflows (base=0x{:x} len=0x{:x})",
                 nca.r.name, section.index, base, len
             ))
         })?;
@@ -1719,19 +1706,19 @@ impl<'a> Image<'a> {
     ) -> Result<Image<'a>, Error> {
         let info = ctr_ex::SparseInfo::parse_sparse_layer(fs)?.ok_or_else(|| {
             Error::Bad(format!(
-                "{}: section {} annoncée sparse sans SparseInfo",
+                "{}: section {} declared sparse without SparseInfo",
                 nca.r.name, section.index
             ))
         })?;
         if len == 0 {
             return Err(Error::Bad(format!(
-                "{}: section {} vide",
+                "{}: section {} empty",
                 nca.r.name, section.index
             )));
         }
         let _ = base.checked_add(len).ok_or_else(|| {
             Error::Bad(format!(
-                "{}: section {} IVFC déborde (base=0x{:x} len=0x{:x})",
+                "{}: section {} IVFC overflows (base=0x{:x} len=0x{:x})",
                 nca.r.name, section.index, base, len
             ))
         })?;
@@ -1747,7 +1734,7 @@ impl<'a> Image<'a> {
                     1 | 3 | EncryptionType::AES_CTR_SKIP_LAYER_HASH => {}
                     other => {
                         return Err(Error::Unsupported(format!(
-                            "{}: section {} sparse chiffrée en {}",
+                            "{}: section {} sparse encrypted as {}",
                             nca.r.name,
                             section.index,
                             EncryptionType::from_byte(other)
@@ -1760,13 +1747,13 @@ impl<'a> Image<'a> {
                 return Err(crate::sparse::Error::UnsupportedSparseNca {
                     generation: info.generation,
                     title: format!("{} ({:016X})", nca.r.name, nca.h.title_id),
-                    why: "table annoncée avec des entrées mais de taille 0".into(),
+                    why: "table declared with entries but of size 0".into(),
                 }
                 .into());
             }
             if size > MAX_TABLE {
                 return Err(Error::Unsupported(format!(
-                    "{}: table sparse de {size} octets",
+                    "{}: sparse table of {size} bytes",
                     nca.r.name
                 )));
             }
@@ -1777,7 +1764,7 @@ impl<'a> Image<'a> {
                     .is_none_or(|end| end > nca.r.size)
             {
                 return Err(Error::Bad(format!(
-                    "{}: table sparse (0x{table_at:x}+0x{size:x}) hors de la NCA",
+                    "{}: sparse table (0x{table_at:x}+0x{size:x}) outside the NCA",
                     nca.r.name
                 )));
             }
@@ -1800,7 +1787,7 @@ impl<'a> Image<'a> {
             .table
             .offset
             .checked_add(info.table.size)
-            .ok_or_else(|| Error::Bad(format!("{}: taille de stockage qui déborde", nca.r.name)))?;
+            .ok_or_else(|| Error::Bad(format!("{}: storage size that overflows", nca.r.name)))?;
         // P, the section's physical base — not `section.offset()` (see this function's doc).
         let physical_base = info.physical_offset;
         // An all-zero section stores nothing, so its base is only a number: measured on Last Stop,
@@ -1813,7 +1800,7 @@ impl<'a> Image<'a> {
                 .is_none_or(|end| end > nca.r.size)
         {
             return Err(Error::Bad(format!(
-                "{}: base physique P = 0x{physical_base:x} + 0x{storage_size:x} hors de la NCA",
+                "{}: physical base P = 0x{physical_base:x} + 0x{storage_size:x} outside the NCA",
                 nca.r.name
             )));
         }
@@ -1845,7 +1832,7 @@ impl<'a> Image<'a> {
         // table that stops before the image is a broken one, not a hole to fill silently.
         if !image.map().is_all_zero() && image.map().end() < base + len {
             return Err(Error::Bad(format!(
-                "{}: table sparse jusqu'à 0x{:x}, image jusqu'à 0x{:x}",
+                "{}: sparse table up to 0x{:x}, image up to 0x{:x}",
                 nca.r.name,
                 image.map().end(),
                 base + len
@@ -1932,7 +1919,7 @@ impl<'a> Image<'a> {
             let at = self
                 .base
                 .checked_add(rel)
-                .ok_or_else(|| Error::Bad("offset IVFC hors bornes".into()))?;
+                .ok_or_else(|| Error::Bad("IVFC offset out of bounds".into()))?;
             return Ok(s.image.read_bytes(at, len)?);
         }
         match &self.compression {
@@ -1940,10 +1927,10 @@ impl<'a> Image<'a> {
                 let at = self
                     .base
                     .checked_add(rel)
-                    .ok_or_else(|| Error::Bad("offset IVFC hors bornes".into()))?;
+                    .ok_or_else(|| Error::Bad("IVFC offset out of bounds".into()))?;
                 self.reader
                     .as_ref()
-                    .ok_or_else(|| Error::Bad("section sans lecteur".into()))?
+                    .ok_or_else(|| Error::Bad("section without a reader".into()))?
                     .read_bytes(at, len)
             }
             Some(_) => {
@@ -1965,10 +1952,10 @@ impl<'a> Image<'a> {
             None => self
                 .reader
                 .as_ref()
-                .ok_or_else(|| Error::Bad("section sans lecteur".into()))?
+                .ok_or_else(|| Error::Bad("section without a reader".into()))?
                 .copy_range(at, len, w),
             Some(_) => Err(Error::Unsupported(
-                "lecture au niveau section d'une image compressée".into(),
+                "section-level read of a compressed image".into(),
             )),
         }
     }
@@ -1981,11 +1968,11 @@ impl<'a> Image<'a> {
             None => self
                 .reader
                 .as_ref()
-                .ok_or_else(|| Error::Bad("section sans lecteur".into()))?
+                .ok_or_else(|| Error::Bad("section without a reader".into()))?
                 .copy_range(self.base + rel, len, w),
             Some(c) => {
                 let reader = self.reader.as_ref().ok_or_else(|| {
-                    Error::Bad("bloc comprimé dans une section sans lecteur".into())
+                    Error::Bad("compressed block in a section without a reader".into())
                 })?;
                 copy_compressed_range(c, self.base, rel, len, w, |at, n| reader.read_bytes(at, n))
             }
@@ -2071,9 +2058,9 @@ fn choose_program<'a>(
                 // A CTR-Ex RomFS is an update's delta: its header describes the *merged* image, so
                 // there is nothing self-contained to read here.
                 let why = if n.h.romfs_section().is_some_and(|s| s.encryption == 4) {
-                    "image delta (section CTR-Ex) : rien d'auto-contenu à écrire".to_string()
+                    "delta image (CTR-Ex section): nothing self-contained to write".to_string()
                 } else {
-                    format!("RomFS illisible ({e})")
+                    format!("unreadable RomFS ({e})")
                 };
                 opts.say(format!("extract: {}: {why}", n.r.name));
                 None
@@ -2092,28 +2079,28 @@ fn choose_program<'a>(
             chosen: false,
         };
         opts.say(format!(
-            "extract: candidat programme {} gen {} ({}), RomFS {}{} — {}",
+            "extract: candidate program {} gen {} ({}), RomFS {}{} — {}",
             candidate.name,
             candidate.generation,
             gigabytes(candidate.bytes),
             candidate
                 .romfs
                 .map(gigabytes)
-                .unwrap_or_else(|| "absent".into()),
+                .unwrap_or_else(|| "missing".into()),
             if candidate.compressed { " LZ4" } else { "" },
             match &found {
                 Some(x) => format!(
-                    "image de {} octets, tables 0x{:x}..0x{:x} ; {}",
+                    "image of {} bytes, tables 0x{:x}..0x{:x}; {}",
                     x.image.len,
                     x.tables.0,
                     x.tables.1,
                     if x.complete {
-                        "image complète"
+                        "complete image"
                     } else {
-                        "image delta (tables hors de l'image) : écartée pour RomFS.img"
+                        "delta image (tables outside the image): set aside for RomFS.img"
                     }
                 ),
-                None => "RomFS illisible".into(),
+                None => "unreadable RomFS".into(),
             }
         ));
         let score = (
@@ -2132,11 +2119,7 @@ fn choose_program<'a>(
     candidates[position].chosen = true;
     if !candidates[position].complete {
         return Err(Error::Unsupported(format!(
-            "{}: la seule NCA programme n'a pas de RomFS auto-contenu (delta, sparse ou illisible) — \
-             ce titre fournit son image dans sa mise à jour : extraire avec `extract-with-update` \
-             (base + update). Une base sparse (Section 1 `SparseInfo`, generation != 0) ne contient \
-             que les plages réécrites par l'update ; ses plages `is_zero` (dont l'en-tête RomFS) \
-             viennent de la mise à jour",
+            "{}: the only program NCA has no self-contained RomFS (delta, sparse or unreadable) — this title provides its image in its update: extract with `extract-with-update` (base + update). A sparse base (Section 1 `SparseInfo`, generation != 0) only contains the ranges rewritten by the update; its `is_zero` ranges (including the RomFS header) come from the update",
             src.ncas[source[position]].r.name
         )));
     }
@@ -2206,7 +2189,7 @@ fn cnmt_of(
     };
     if entry.size < 0x20 {
         return Err(Error::Bad(format!(
-            "{}: CNMT de {} octets, 32 attendus",
+            "{}: CNMT of {} bytes, 32 expected",
             nca.r.name, entry.size
         )));
     }
@@ -2223,7 +2206,7 @@ fn cnmt_of(
     let want = 0x20 + extended + count * 0x38;
     if want as u64 > entry.size {
         return Err(Error::Bad(format!(
-            "{}: CNMT de {} octets, {want} attendus",
+            "{}: CNMT of {} bytes, {want} expected",
             nca.r.name, entry.size
         )));
     }
@@ -2301,7 +2284,7 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
             let mut pack = read_nsp(&f, len, opts)?;
             pack.kind = "NSZ";
             opts.say(format!(
-                "extract: NSZ — {entries} entrées, {ncz} .ncz (zstd), les autres NCA stockées claires"
+                "extract: NSZ — {entries} entries, {ncz} .ncz (zstd), the other NCAs stored in clear"
             ));
             pack
         }
@@ -2311,7 +2294,7 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "contenu.ncz".into());
-            opts.say(format!("extract: NCZ — une seule NCA compressée ({name})"));
+            opts.say(format!("extract: NCZ — a single compressed NCA ({name})"));
             Pack {
                 kind: "NCZ",
                 ncas: vec![NcaRef {
@@ -2326,19 +2309,19 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
             }
         }
         Kind::Xci { root } => read_xci(&f, len, root, opts)?,
-        Kind::Unknown => return Err(Error::Bad("conteneur non reconnu".into())),
+        Kind::Unknown => return Err(Error::Bad("unrecognized container".into())),
     };
     opts.say(format!("extract: {} — {}", pack.kind, gigabytes(len)));
 
     let header_key = *keys
         .get(HEADER_KEY)
         .and_then(|k| k.as32())
-        .ok_or(Error::NoKey("header_key (32 octets)"))?;
+        .ok_or(Error::NoKey("header_key (32 bytes)"))?;
     let mut ncas = Vec::new();
     for r in &pack.ncas {
         if r.size < nca::HEADER_LEN as u64 {
             opts.say(format!(
-                "extract: {}: entrée de {} octets, plus courte qu'un en-tête NCA",
+                "extract: {}: entry of {} bytes, shorter than an NCA header",
                 r.name, r.size
             ));
             continue;
@@ -2346,7 +2329,7 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
         let h = match Header::read_at(&f, r.offset, &header_key) {
             Ok(h) => h,
             Err(e) => {
-                opts.say(format!("extract: {}: en-tête illisible ({e})", r.name));
+                opts.say(format!("extract: {}: unreadable header ({e})", r.name));
                 continue;
             }
         };
@@ -2372,7 +2355,7 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
             Ok(n) => {
                 if n.len() != h.size {
                     opts.say(format!(
-                        "extract: {}: les sections font {} octets, l'en-tête en annonce {} — ignorée",
+                        "extract: {}: the sections are {} bytes, the header declares {} — ignored",
                         r.name,
                         n.len(),
                         h.size
@@ -2381,14 +2364,14 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
                 }
                 let layout = match n.layout() {
                     ncz::Layout::Solid { stream } => {
-                        format!("flux zstd continu de {stream} octets")
+                        format!("continuous zstd stream of {stream} bytes")
                     }
                     ncz::Layout::Blocks { block_size, blocks } => {
-                        format!("{blocks} blocs de {block_size} octets")
+                        format!("{blocks} blocks of {block_size} bytes")
                     }
                 };
                 opts.say(format!(
-                    "extract: {} — NCZ lu : {} sections, {layout}, {} octets décompressés",
+                    "extract: {} — NCZ read: {} sections, {layout}, {} bytes decompressed",
                     r.name,
                     n.sections().len(),
                     n.len()
@@ -2408,11 +2391,11 @@ fn open_source(container: &Path, keys: &Keys, opts: &Options<'_>) -> Result<Sour
                 opts.say(format!("extract: {}: {e}", r.name));
                 return Err(Error::Ncz(e));
             }
-            Err(e) => opts.say(format!("extract: {}: NCZ illisible ({e})", r.name)),
+            Err(e) => opts.say(format!("extract: {}: unreadable NCZ ({e})", r.name)),
         }
     }
     opts.say(format!(
-        "extract: {} NCA lisibles — {}",
+        "extract: {} readable NCA — {}",
         ncas.len(),
         ncas.iter()
             .map(|n| format!("{} {}", n.h.content.label(), n.h.title_id))
@@ -2435,7 +2418,7 @@ fn read_cnmts(src: &Source, keys: &Keys, opts: &Options<'_>) -> Vec<Cnmt> {
         match cnmt_of(&src.f, keys, n, src.ticket_for(n)) {
             Ok(Some(c)) => {
                 opts.say(format!(
-                    "extract: CNMT {} — titre {:016X} type {:#04x}, version {}.{}.{}, {} contenus",
+                    "extract: CNMT {} — title {:016X} type {:#04x}, version {}.{}.{}, {} contents",
                     n.r.name,
                     c.title,
                     c.kind,
@@ -2447,7 +2430,7 @@ fn read_cnmts(src: &Source, keys: &Keys, opts: &Options<'_>) -> Vec<Cnmt> {
                 cnmts.push(c);
             }
             Ok(None) => opts.say(format!(
-                "extract: CNMT {}: en-tête de méta illisible",
+                "extract: CNMT {}: unreadable meta header",
                 n.r.name
             )),
             Err(e) => opts.say(format!("extract: CNMT {}: {e}", n.r.name)),
@@ -2522,7 +2505,7 @@ fn write_streamed(
 }
 
 fn gigabytes(n: u64) -> String {
-    format!("{:.2} Go", n as f64 / 1e9)
+    format!("{:.2} GB", n as f64 / 1e9)
 }
 
 fn remove_if_present(p: &Path) {
@@ -2561,7 +2544,7 @@ fn write_exefs(
         return Err(Error::ExeFsEmpty(nca.r.name.clone()));
     }
     opts.say(format!(
-        "extract: ExeFS depuis {} (gen {}, section {})",
+        "extract: ExeFS from {} (gen {}, section {})",
         nca.r.name, nca.h.generation, section.index
     ));
     let reader = SectionReader::open(f, nca, section, keys, ticket)?;
@@ -2583,7 +2566,7 @@ fn write_exefs(
                 // reads as zeros, in the clear.  That is a title whose ExeFS lives in the update.
                 Error::ExeFsEmpty(nca.r.name.clone())
             } else {
-                Error::NoExeFs(format!("{} (aucun PFS0 dans la section 0)", nca.r.name))
+                Error::NoExeFs(format!("{} (no PFS0 in section 0)", nca.r.name))
             }
         })?;
     let pfs = loop {
@@ -2596,7 +2579,7 @@ fn write_exefs(
                     .min(section.size())
                     .min(MAX_TABLE) as usize;
                 if want <= window.len() {
-                    return Err(Error::Bad("ExeFS: table PFS0 illisible".into()));
+                    return Err(Error::Bad("ExeFS: unreadable PFS0 table".into()));
                 }
                 window = reader.read_bytes(0, want)?;
             }
@@ -2614,7 +2597,7 @@ fn write_exefs(
                     layer: 1,
                     offset: proof.data.offset,
                     size: proof.data.size,
-                    why: format!("le PFS0 est à 0x{at:x}, pas au début de la couche de données"),
+                    why: format!("the PFS0 is at 0x{at:x}, not at the start of the data layer"),
                 }),
             });
         }
@@ -2632,19 +2615,19 @@ fn write_exefs(
             continue; // the packer's own bookkeeping files, not code modules
         }
         if name.is_empty() || name.contains('/') || name.contains('\\') || name == ".." {
-            return Err(Error::Bad(format!("nom ExeFS invalide: {name:?}")));
+            return Err(Error::Bad(format!("invalid ExeFS name: {name:?}")));
         }
         let bytes = write_streamed(&dir.join(name), |w| {
             reader.copy_range(at as u64 + entry.offset, entry.size, w)
         })?;
-        opts.say(format!("extract: ExeFS/{name} — {bytes} octets"));
+        opts.say(format!("extract: ExeFS/{name} — {bytes} bytes"));
         report.exefs.push(Written {
             name: name.into(),
             bytes,
         });
     }
     if report.exefs.is_empty() {
-        return Err(Error::Bad(format!("{}: ExeFS vide", nca.r.name)));
+        return Err(Error::Bad(format!("{}: empty ExeFS", nca.r.name)));
     }
     Ok(())
 }
@@ -2679,8 +2662,7 @@ fn verify_exefs_section(
     };
     let report = hierarchical_sha256::verify(&h, section.size(), &mut read).map_err(fail)?;
     opts.say(format!(
-        "extract: ExeFS HierarchicalSha256 — {} : {} blocs de 0x{:x}, table 0x{:x}+0x{:x}, \
-         données 0x{:x}+0x{:x}, master {} == celui du fs-header",
+        "extract: ExeFS HierarchicalSha256 — {}: {} blocks of 0x{:x}, table 0x{:x}+0x{:x}, data 0x{:x}+0x{:x}, master {} == the fs-header's",
         named(),
         report.blocks,
         report.block_size,
@@ -2711,8 +2693,7 @@ fn write_romfs(
     report.compression = facts.image.compression_read();
     if let Some(c) = report.compression {
         opts.say(format!(
-            "extract: CompressionInfo — {} entrées, table_size 0x{:x}, arbre 0x{:x} \
-             ({} nœuds utilisés), 0x{:x} octets stockés",
+            "extract: CompressionInfo — {} entries, table_size 0x{:x}, tree 0x{:x} ({} nodes used), 0x{:x} bytes stored",
             c.entries,
             c.table_size,
             c.tree_bytes,
@@ -2723,11 +2704,11 @@ fn write_romfs(
     report.romfs_sparse = facts.image.sparse_read();
     let sparse = match &report.romfs_sparse {
         Some(s) if s.entries == 0 => format!(
-            " (section sparse, génération {} : tout en zéros, {} octets)",
+            " (sparse section, generation {}: all zeros, {} bytes)",
             s.generation, s.zeros
         ),
         Some(s) => format!(
-            " (section sparse, génération {} : {} entrées, {} stockés, {} de zéros)",
+            " (sparse section, generation {}: {} entries, {} stored, {} of zeros)",
             s.generation,
             s.entries,
             gigabytes(s.stored),
@@ -2736,9 +2717,9 @@ fn write_romfs(
         None => String::new(),
     };
     opts.say(format!(
-        "extract: {ROMFS_IMG} — {bytes} octets{} depuis {}{sparse}",
+        "extract: {ROMFS_IMG} — {bytes} bytes{} from {}{sparse}",
         if facts.image.compressed() {
-            " (décompressé)"
+            " (decompressed)"
         } else {
             ""
         },
@@ -2803,19 +2784,20 @@ impl Merged<'_> {
     fn copy_virtual(&self, virt: u64, len: u64, w: &mut dyn Write) -> Result<u64, Error> {
         let end = virt
             .checked_add(len)
-            .ok_or_else(|| Error::Bad("fusion: plage qui déborde".into()))?;
+            .ok_or_else(|| Error::Bad("merge: range that overflows".into()))?;
         if end > self.patch_origin + self.patch.len {
             return Err(Error::Bad(format!(
-                "lecture virtuelle de 0x{virt:x}+0x{len:x} hors de la section fusionnée (0x{:x})",
+                "virtual read of 0x{virt:x}+0x{len:x} outside the merged section (0x{:x})",
                 self.patch_origin + self.patch.len
             )));
         }
         let mut done = 0u64;
         while done < len {
             let at = virt + done;
-            let (index, start, span_end) = self.table.cover(at).ok_or_else(|| {
-                Error::Bad(format!("aucune plage indirecte pour l'offset 0x{at:x}"))
-            })?;
+            let (index, start, span_end) = self
+                .table
+                .cover(at)
+                .ok_or_else(|| Error::Bad(format!("no indirect range for offset 0x{at:x}")))?;
             let take = (span_end - at).min(len - done);
             let physical = self.table.entries()[index].physical_offset + (at - start);
             match self.table.entries()[index].source {
@@ -2824,7 +2806,7 @@ impl Merged<'_> {
                     // `0..table offset`, wherever they sit virtually), so this read is section-level,
                     // not image-level: `physical` is the offset the tree stores, unchanged.
                     let reader = self.patch.reader.as_ref().ok_or_else(|| {
-                        Error::Bad("fusion: section de mise à jour sans lecteur".into())
+                        Error::Bad("merge: update section without a reader".into())
                     })?;
                     reader.copy_range(physical, take, w)?;
                 }
@@ -2879,7 +2861,7 @@ fn open_merge<'a>(
         .ok_or_else(|| Error::NoRomFs(base.r.name.clone()))?;
     if !is_ctr_ex(update_section.encryption) {
         return Err(Error::Bad(format!(
-            "{}: section RomFS chiffrée en {} — pas de PatchInfo à suivre",
+            "{}: RomFS section encrypted as {} — no PatchInfo to follow",
             update.r.name, update_section.encryption
         )));
     }
@@ -2888,13 +2870,13 @@ fn open_merge<'a>(
     let patch = PatchInfo::parse(fs)?;
     if patch.indirect.size == 0 || patch.indirect.size > MAX_TABLE {
         return Err(Error::Unsupported(format!(
-            "{}: table indirecte de {} octets",
+            "{}: indirect table of {} bytes",
             update.r.name, patch.indirect.size
         )));
     }
     if patch.indirect.offset.saturating_add(patch.indirect.size) > update_section.size() {
         return Err(Error::Bad(format!(
-            "{}: table indirecte (0x{:x}+0x{:x}) hors de la section",
+            "{}: indirect table (0x{:x}+0x{:x}) outside the section",
             update.r.name, patch.indirect.offset, patch.indirect.size
         )));
     }
@@ -2943,13 +2925,13 @@ fn open_merge<'a>(
     let patch_origin = patch_image.base;
     let patch_end = patch_origin.checked_add(patch_image.len).ok_or_else(|| {
         Error::Bad(format!(
-            "{}: image de mise à jour hors bornes (base=0x{:x} len=0x{:x})",
+            "{}: update image out of bounds (base=0x{:x} len=0x{:x})",
             update.r.name, patch_origin, patch_image.len
         ))
     })?;
     if table.end() < patch_end {
         return Err(Error::Bad(format!(
-            "{}: arbre indirect jusqu'à 0x{:x}, image de {} octets depuis 0x{:x}",
+            "{}: indirect tree up to 0x{:x}, image of {} bytes from 0x{:x}",
             update.r.name,
             table.end(),
             patch_image.len,
@@ -2959,7 +2941,7 @@ fn open_merge<'a>(
     let base_origin = base_image.base;
     let base_end = base_image.base.checked_add(base_image.len).ok_or_else(|| {
         Error::Bad(format!(
-            "{}: image de base hors bornes (base=0x{:x} len=0x{:x})",
+            "{}: base image out of bounds (base=0x{:x} len=0x{:x})",
             base.r.name, base_image.base, base_image.len
         ))
     })?;
@@ -2984,11 +2966,11 @@ fn open_merge<'a>(
         };
         if !fits {
             return Err(Error::Bad(format!(
-                "{}: plage indirecte {i} (0x{start:x}..0x{end:x}, {n} octets) hors de {} (offset 0x{:x})",
+                "{}: indirect range {i} (0x{start:x}..0x{end:x}, {n} bytes) outside {} (offset 0x{:x})",
                 update.r.name,
                 match entry.source {
-                    IndirectSource::Update => "la section de mise à jour",
-                    IndirectSource::Base => "l'image de base",
+                    IndirectSource::Update => "the update section",
+                    IndirectSource::Base => "the base image",
                 },
                 entry.physical_offset
             )));
@@ -3002,8 +2984,7 @@ fn open_merge<'a>(
             let hi = entry.physical_offset + n;
             if hi > lo && base_image.sparse_stored(lo - base_origin, hi - lo) == Some(false) {
                 return Err(Error::Bad(format!(
-                    "{}: plage indirecte {i} (0x{start:x}..0x{end:x}, {n} octets) demandée à la \
-                     base, qui n'y stocke que des zéros (is_zero)",
+                    "{}: indirect range {i} (0x{start:x}..0x{end:x}, {n} bytes) requested from the base, which only stores zeros there (is_zero)",
                     update.r.name
                 )));
             }
@@ -3209,7 +3190,7 @@ fn resolve_title(
                 applications: application_ids(cnmts),
             });
         }
-        opts.say(format!("extract: titre demandé {t:016X}"));
+        opts.say(format!("extract: requested title {t:016X}"));
         return Ok(Some(t));
     }
     let apps = application_ids(cnmts);
@@ -3223,9 +3204,7 @@ fn resolve_title(
     let chosen = default_of(srcs, cnmts);
     if let Some(d) = chosen {
         opts.say(format!(
-            "extract: conteneur de {} applications ({}) — sans titre demandé, {d:016X} est lue \
-             (la plus grosse : programme de base + sa propre mise à jour) ; les autres se lisent \
-             avec un titre (--title)",
+            "extract: container with {} applications ({}) — no title requested, {d:016X} is read (the largest: base program + its own update); the others are read with a title (--title)",
             apps.len(),
             apps.iter()
                 .map(|a| format!("{a:016X}"))
@@ -3261,8 +3240,7 @@ fn resolve_merge_title(
             let t = in_base[0];
             if application_ids(&cnmts).len() >= 2 {
                 opts.say(format!(
-                    "extract: la base ne liste que l'application {t:016X} : sa mise à jour est \
-                     cherchée pour ce titre seul"
+                    "extract: the base only lists application {t:016X}: its update is looked up for that title alone"
                 ));
             }
             return Ok(Some(t));
@@ -3404,7 +3382,7 @@ pub fn applications(c: &Opened, keys: &Keys, opts: &Options<'_>) -> Vec<Applicat
                     Ok(Some(nacp)) => nacp_name(&nacp),
                     Ok(None) => None,
                     Err(e) => {
-                        opts.say(format!("extract: {}: control illisible ({e})", n.r.name));
+                        opts.say(format!("extract: {}: unreadable control ({e})", n.r.name));
                         None
                     }
                 }
@@ -3451,7 +3429,7 @@ fn write_merged_romfs(
     report.romfs_compressed = merged.compressed();
     report.compression = merged.compression_read();
     opts.say(format!(
-        "extract: {ROMFS_IMG} — {bytes} octets, fusion {} + {} ({} plages : {} depuis la base, {} depuis la mise à jour)",
+        "extract: {ROMFS_IMG} — {bytes} bytes, merge {} + {} ({} ranges: {} from the base, {} from the update)",
         report.merge.as_ref().map(|m| m.base.as_str()).unwrap_or("?"),
         nca.r.name,
         merged.table.entries().len(),
@@ -3488,7 +3466,7 @@ fn write_control(
     let facts = romfs_facts(f, nca, keys, ticket, opts)?;
     if !facts.complete {
         return Err(Error::Bad(format!(
-            "{}: RomFS du control non contenu dans sa section",
+            "{}: control RomFS not contained in its section",
             nca.r.name
         )));
     }
@@ -3499,7 +3477,7 @@ fn write_control(
     let want = to.saturating_sub(from);
     if want == 0 || want > MAX_TABLE || to > image.len {
         return Err(Error::Bad(format!(
-            "{}: tables RomFS du control hors limites",
+            "{}: control RomFS tables out of bounds",
             nca.r.name
         )));
     }
@@ -3511,11 +3489,11 @@ fn write_control(
             let bytes = write_streamed(&out.join(CONTROL_NACP), |w| {
                 image.copy_range(e.offset, e.size, w)
             })?;
-            opts.say(format!("extract: control.nacp — {bytes} octets"));
+            opts.say(format!("extract: control.nacp — {bytes} bytes"));
             report.control_nacp = Some(bytes);
         }
         None => {
-            opts.say("extract: control.nacp absent du control NCA");
+            opts.say("extract: control.nacp missing from the control NCA");
             remove_if_present(&out.join(CONTROL_NACP));
         }
     }
@@ -3523,13 +3501,13 @@ fn write_control(
         Some(e) => {
             let bytes = write_streamed(&out.join(ICON), |w| image.copy_range(e.offset, e.size, w))?;
             opts.say(format!(
-                "extract: icon.jpg — {bytes} octets (depuis {})",
+                "extract: icon.jpg — {bytes} bytes (from {})",
                 e.path
             ));
             report.icon = Some(bytes);
         }
         None => {
-            opts.say("extract: aucune icône dans le control NCA");
+            opts.say("extract: no icon in the control NCA");
             remove_if_present(&out.join(ICON));
         }
     }
@@ -3560,24 +3538,24 @@ pub fn extract_to_with(
     let version = program_version(&cnmts, program);
     opts.say(match version {
         Some(v) => format!(
-            "extract: version du programme {:016X} : {}.{}.{}",
+            "extract: version of program {:016X}: {}.{}.{}",
             program.h.title_id,
             v >> 16,
             (v >> 8) & 0xFF,
             v & 0xFF
         ),
         None => format!(
-            "extract: version du programme {:016X} inconnue (aucun CNMT du conteneur ne le liste)",
+            "extract: version of program {:016X} unknown (no CNMT in the container lists it)",
             program.h.title_id
         ),
     });
     opts.say(format!(
-        "extract: programme {} retenu — gen {}, ExeFS + RomFS.img de {}{}",
+        "extract: program {} chosen — gen {}, ExeFS + RomFS.img of {}{}",
         program.r.name,
         program.h.generation,
         gigabytes(facts.image.len),
         if facts.image.compressed() {
-            " (stocké LZ4)"
+            " (stored as LZ4)"
         } else {
             ""
         }
@@ -3605,7 +3583,7 @@ pub fn extract_to_with(
     )?;
     if opts.skip_romfs {
         opts.say(format!(
-            "extract: {ROMFS_IMG} non écrit (demandé) — {} de RomFS laissés dans {}",
+            "extract: {ROMFS_IMG} not written (as requested) — {} of RomFS left in {}",
             gigabytes(facts.image.len),
             program.r.name
         ));
@@ -3632,11 +3610,11 @@ pub fn extract_to_with(
             ) {
                 // Control data is a nicety (a name and a cover): the game's own files are what the
                 // chain needs, so a control NCA that will not read is reported, not fatal.
-                opts.say(format!("extract: control non extrait ({e})"));
+                opts.say(format!("extract: control not extracted ({e})"));
             }
         }
         None => {
-            opts.say("extract: aucune NCA control");
+            opts.say("extract: no control NCA");
             remove_if_present(&out_dir.join(CONTROL_NACP));
             remove_if_present(&out_dir.join(ICON));
         }
@@ -3725,7 +3703,7 @@ pub fn extract_with_update_with(
             )?;
             let version = program_version(&cnmts, update);
             opts.say(format!(
-                "extract: mise à jour complète {} (RomFS autonome de {}, sans fusion CTR-Ex)",
+                "extract: complete update {} (self-contained RomFS of {}, no CTR-Ex merge)",
                 update.r.name,
                 gigabytes(facts.image.len),
             ));
@@ -3749,7 +3727,7 @@ pub fn extract_with_update_with(
             )?;
             if opts.skip_romfs {
                 opts.say(format!(
-                    "extract: {ROMFS_IMG} non écrit (demandé) — {} de RomFS laissés dans {}",
+                    "extract: {ROMFS_IMG} not written (as requested) — {} of RomFS left in {}",
                     gigabytes(facts.image.len),
                     update.r.name
                 ));
@@ -3775,7 +3753,7 @@ pub fn extract_with_update_with(
                         &mut report,
                         opts,
                     ) {
-                        opts.say(format!("extract: control non extrait ({e})"));
+                        opts.say(format!("extract: control not extracted ({e})"));
                     }
                 }
                 None => {
@@ -3786,16 +3764,16 @@ pub fn extract_with_update_with(
             return Ok(report);
         }
         return Err(Error::Unsupported(format!(
-            "{}: aucune NCA programme à RomFS CTR-Ex (mise à jour) à fusionner{}",
+            "{}: no program NCA with a CTR-Ex RomFS (update) to merge{}",
             update_container.display(),
             title
-                .map(|t| format!(" pour le titre {t:016X}"))
+                .map(|t| format!(" for title {t:016X}"))
                 .unwrap_or_default()
         )));
     };
     let update = &update_src.ncas[update_index];
     opts.say(format!(
-        "extract: mise à jour {} — gen {}, section RomFS CTR-Ex",
+        "extract: update {} — gen {}, CTR-Ex RomFS section",
         update.r.name, update.h.generation
     ));
 
@@ -3807,7 +3785,7 @@ pub fn extract_with_update_with(
     };
     let Some((base_src, base_index, base_from)) = from_base_container else {
         return Err(Error::Bad(format!(
-            "aucune NCA programme de base pour le titre {:016X} dans {} ni dans {}",
+            "no base program NCA for title {:016X} in {} or in {}",
             update.h.title_id,
             base_container.display(),
             update_container.display()
@@ -3815,7 +3793,7 @@ pub fn extract_with_update_with(
     };
     let base = &base_src.ncas[base_index];
     opts.say(format!(
-        "extract: base {} — gen {}, {} (depuis {})",
+        "extract: base {} — gen {}, {} (from {})",
         base.r.name,
         base.h.generation,
         gigabytes(base.r.size),
@@ -3835,7 +3813,7 @@ pub fn extract_with_update_with(
     let head = merged.read_bytes(0, romfs::HEADER_LEN)?;
     let header = romfs::Header::parse(&head)?;
     opts.say(format!(
-        "extract: image fusionnée de {} octets — tables dir-meta 0x{:x}, file-meta 0x{:x}, données 0x{:x}",
+        "extract: merged image of {} bytes — tables dir-meta 0x{:x}, file-meta 0x{:x}, data 0x{:x}",
         merged.len(),
         header.dir_meta.0,
         header.file_meta.0,
@@ -3853,33 +3831,38 @@ pub fn extract_with_update_with(
             .romfs_section()
             .ok_or_else(|| Error::NoRomFs(update.r.name.clone()))?;
         let fs = &update.h.raw[FS_HEADER_AT + section.index * FS_HEADER_STRIDE..][..FS_HEADER_LEN];
-        let ivfc = romfs::Ivfc::parse(&fs[0x8..0x8 + romfs::IVFC_SUPERBLOCK_LEN])
-            .ok_or_else(|| Error::Bad(format!("{}: section sans superbloc IVFC", update.r.name)))?;
+        let ivfc =
+            romfs::Ivfc::parse(&fs[0x8..0x8 + romfs::IVFC_SUPERBLOCK_LEN]).ok_or_else(|| {
+                Error::Bad(format!(
+                    "{}: section without an IVFC superblock",
+                    update.r.name
+                ))
+            })?;
         let mut read =
             |off: u64, buf: &mut [u8]| merged.read_virtual(off, buf).map_err(|e| e.to_string());
         let report = match romfs::verify_ivfc(&ivfc, &mut read) {
             Ok(report) => report,
             Err(e) => {
-                opts.say(format!("extract: IVFC INVALIDE — {e}"));
+                opts.say(format!("extract: IVFC INVALID — {e}"));
                 return Err(Error::Bad(e));
             }
         };
         let master: String = report.master.iter().map(|b| format!("{b:02x}")).collect();
         opts.say(format!(
-            "extract: IVFC — {} niveaux, {} blocs hachés, 0x{:x} octets de données, master {}{}",
+            "extract: IVFC — {} levels, {} hashed blocks, 0x{:x} bytes of data, master {}{}",
             report.levels,
             report.blocks,
             report.data_len,
             master,
             if report.master_ok {
-                " == celui du fs-header"
+                " == the fs-header's"
             } else {
-                " != celui du fs-header (IMAGE INCORRECTE)"
+                " != the fs-header's (WRONG IMAGE)"
             }
         ));
         if !report.master_ok {
             return Err(Error::Bad(
-                "IVFC: le hash maître recalculé diffère de celui du fs-header".into(),
+                "IVFC: the recomputed master hash differs from the fs-header's".into(),
             ));
         }
         Some(report)
@@ -3890,14 +3873,14 @@ pub fn extract_with_update_with(
     let version = program_version(&cnmts, update);
     opts.say(match version {
         Some(v) => format!(
-            "extract: version de la mise à jour {:016X} : {}.{}.{}",
+            "extract: update version {:016X}: {}.{}.{}",
             update.h.title_id,
             v >> 16,
             (v >> 8) & 0xFF,
             v & 0xFF
         ),
         None => format!(
-            "extract: version de la mise à jour {:016X} inconnue (aucun CNMT ne la liste)",
+            "extract: update version {:016X} unknown (no CNMT lists it)",
             update.h.title_id
         ),
     });
@@ -3932,7 +3915,7 @@ pub fn extract_with_update_with(
     )?;
     if opts.skip_romfs {
         opts.say(format!(
-            "extract: {ROMFS_IMG} non écrit (demandé) — image fusionnée de {} laissée dans {} + {}",
+            "extract: {ROMFS_IMG} not written (as requested) — merged image of {} left in {} + {}",
             gigabytes(merged.len()),
             base.r.name,
             update.r.name
@@ -3966,11 +3949,11 @@ pub fn extract_with_update_with(
                 &mut report,
                 opts,
             ) {
-                opts.say(format!("extract: control non extrait ({e})"));
+                opts.say(format!("extract: control not extracted ({e})"));
             }
         }
         None => {
-            opts.say("extract: aucune NCA control dans la mise à jour");
+            opts.say("extract: no control NCA in the update");
             remove_if_present(&out_dir.join(CONTROL_NACP));
             remove_if_present(&out_dir.join(ICON));
         }
@@ -4402,7 +4385,7 @@ mod tests {
             lines
                 .borrow()
                 .iter()
-                .any(|l| l.contains("non écrit (demandé)")),
+                .any(|l| l.contains("not written (as requested)")),
             "{:?}",
             lines.borrow()
         );
@@ -4636,7 +4619,7 @@ mod tests {
         assert!(
             said.borrow()
                 .iter()
-                .any(|line| line.contains("section sparse")),
+                .any(|line| line.contains("sparse section")),
             "le journal doit dire que la section a été lue comme sparse: {:?}",
             said.borrow()
         );
@@ -4893,7 +4876,7 @@ mod tests {
             "le titre doit être nommé: {message}"
         );
         assert!(
-            message.contains(&format!("génération {SPARSE_GEN}")),
+            message.contains(&format!("generation {SPARSE_GEN}")),
             "la génération doit être nommée: {message}"
         );
         assert!(
@@ -4932,7 +4915,7 @@ mod tests {
         assert!(
             said.borrow()
                 .iter()
-                .any(|line| line.contains("décodage forcé")),
+                .any(|line| line.contains("forced decoding")),
             "le journal doit dire que le décodage a été forcé: {:?}",
             said.borrow()
         );
@@ -5193,7 +5176,7 @@ mod tests {
         assert!(matches!(err, Error::Unsupported(_)), "{err}");
         let said = said.borrow().join("\n");
         assert!(
-            said.contains("table_size") && said.contains("jeux d'entrées"),
+            said.contains("table_size") && said.contains("entry sets"),
             "le refus doit nommer entry_set_count et table_size: {said}"
         );
         assert!(!dir.join("extract").join(ROMFS_IMG).exists());
@@ -5215,7 +5198,7 @@ mod tests {
         let err = extract_to_with(&nsp, &keys(), &dir.join("extract"), &opts).unwrap_err();
         let said = said.borrow().join("\n");
         assert!(
-            said.contains("entrées annoncées") && said.contains("au plus 682"),
+            said.contains("entries declared") && said.contains("at most 682"),
             "le refus doit nommer entry_count et ce que les nœuds tiennent: {err} / {said}"
         );
         assert!(!dir.join("extract").join(ROMFS_IMG).exists());
@@ -5236,7 +5219,7 @@ mod tests {
         let err = extract_to_with(&nsp, &keys(), &dir.join("extract"), &opts).unwrap_err();
         let said = said.borrow().join("\n");
         assert!(
-            format!("{err}\n{said}").contains("bloc LZ4 3"),
+            format!("{err}\n{said}").contains("LZ4 block 3"),
             "le refus doit nommer le bloc LZ4 démesuré: {err} / {said}"
         );
         fs::remove_dir_all(&dir).ok();
@@ -5634,7 +5617,7 @@ mod tests {
         );
         let text = err.to_string();
         assert!(
-            text.contains("mise à jour") && text.contains("extract_with_update"),
+            text.contains("update") && text.contains("extract_with_update"),
             "le refus doit dire qu'il faut l'update: {text}"
         );
         assert!(!alone.join("ExeFS").exists());
@@ -6507,7 +6490,7 @@ mod integrity_tests {
             }
             other => panic!("{other}"),
         }
-        assert!(err.to_string().contains("couche 1 bloc 2"), "{err}");
+        assert!(err.to_string().contains("layer 1 block 2"), "{err}");
         assert!(
             !dir.join("d/ExeFS/main").exists(),
             "aucun module écrit d'une ExeFS invalide"
@@ -6739,7 +6722,7 @@ mod xcz_tests {
         }
         let text = err.to_string();
         assert!(
-            text.contains("XCI/HFS0") && text.contains("enveloppe"),
+            text.contains("XCI/HFS0") && text.contains("envelope"),
             "{text}"
         );
         assert!(text.contains(ncz::ALLOW_UNTESTED_NCZBLOCK_ENV), "{text}");
@@ -7053,7 +7036,7 @@ impl LogicalRomFs<'_> {
             .is_none_or(|end| end > self.len())
         {
             return Err(Error::Bad(format!(
-                "lecture de 0x{rel:x}+0x{:x} hors de l'image ({} octets)",
+                "read of 0x{rel:x}+0x{:x} outside the image ({} bytes)",
                 buf.len(),
                 self.len()
             )));
@@ -7151,9 +7134,9 @@ pub fn logical_merged_romfs<'a>(
             });
         }
         return Err(Error::Unsupported(format!(
-            "aucune NCA programme à RomFS CTR-Ex (mise à jour) à fusionner{}",
+            "no program NCA with a CTR-Ex RomFS (update) to merge{}",
             title
-                .map(|t| format!(" pour le titre {t:016X}"))
+                .map(|t| format!(" for title {t:016X}"))
                 .unwrap_or_default()
         )));
     };
@@ -7164,7 +7147,7 @@ pub fn logical_merged_romfs<'a>(
             Some(i) => (&update_c.src, i),
             None => {
                 return Err(Error::Bad(format!(
-                    "aucune NCA programme de base pour le titre {:016X}",
+                    "no base program NCA for title {:016X}",
                     update.h.title_id
                 )));
             }
@@ -7428,7 +7411,7 @@ pub fn verify_aoc_ivfc(
     }
     let ivfc = romfs::Ivfc::parse(&fs[8..8 + romfs::IVFC_SUPERBLOCK_LEN]).ok_or_else(|| {
         Error::Bad(format!(
-            "{}: section {} sans superbloc IVFC",
+            "{}: section {} without an IVFC superblock",
             n.r.name, section.index
         ))
     })?;
@@ -7597,7 +7580,7 @@ mod ticket_and_bounds_tests {
         };
         assert!(matches!(
             at(0).read_title_key(&f, &keys, 0, rid),
-            Err(Error::Unsupported(m)) if m.contains("personnalisé")
+            Err(Error::Unsupported(m)) if m.contains("personalized")
         ));
         assert!(matches!(
             at(1).read_title_key(&f, &keys, 0, rid),
@@ -7636,7 +7619,7 @@ mod ticket_and_bounds_tests {
         };
         assert!(matches!(
             SectionReader::open(&f, &entry(0xE00, [0; 16]), section, &keys, None),
-            Err(Error::Bad(m)) if m.contains("hors de l'entrée")
+            Err(Error::Bad(m)) if m.contains("outside the entry")
         ));
         assert!(SectionReader::open(&f, &entry(0x1000, [0; 16]), section, &keys, None).is_ok());
         let _ = std::fs::remove_file(&path);

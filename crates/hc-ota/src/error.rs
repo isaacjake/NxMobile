@@ -95,10 +95,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Io { what, source } => write!(f, "{what}: {source}"),
-            Error::Json { what, source } => write!(f, "{what}: JSON invalide ({source})"),
+            Error::Json { what, source } => write!(f, "{what}: invalid JSON ({source})"),
             Error::Magic { found } => write!(
                 f,
-                "pack: magie {:?}, attendu \"IBOTA001\"",
+                "pack: magic {:?}, expected \"IBOTA001\"",
                 String::from_utf8_lossy(found)
             ),
             Error::Version {
@@ -107,10 +107,10 @@ impl fmt::Display for Error {
                 supported,
             } => write!(
                 f,
-                "{what}: version de format {version} inconnue (ce build lit la {supported})"
+                "{what}: unknown format version {version} (this build reads {supported})"
             ),
             Error::Truncated { what, need, have } => {
-                write!(f, "{what}: tronqué ({have} octets, {need} requis)")
+                write!(f, "{what}: truncated ({have} bytes, {need} required)")
             }
             Error::Checksum {
                 what,
@@ -118,16 +118,16 @@ impl fmt::Display for Error {
                 stored,
             } => write!(
                 f,
-                "{what}: CRC32 stocké {stored:#010x} != calculé {expected:#010x}"
+                "{what}: stored CRC32 {stored:#010x} != computed {expected:#010x}"
             ),
-            Error::Signature { reason } => write!(f, "signature Ed25519 refusée: {reason}"),
+            Error::Signature { reason } => write!(f, "Ed25519 signature refused: {reason}"),
             Error::Hash {
                 path,
                 expected,
                 found,
             } => write!(
                 f,
-                "profil {path:?}: SHA-256 {found} != manifeste {expected}"
+                "profile {path:?}: SHA-256 {found} != manifest {expected}"
             ),
             Error::Size {
                 path,
@@ -135,24 +135,24 @@ impl fmt::Display for Error {
                 found,
             } => write!(
                 f,
-                "profil {path:?}: taille réelle {found} octets != taille affirmée {expected}"
+                "profile {path:?}: actual size {found} bytes != claimed size {expected}"
             ),
-            Error::ManifestMismatch(m) => write!(f, "index/manifeste incohérents: {m}"),
-            Error::UnsafePath(p) => write!(f, "chemin de profil refusé: {p:?}"),
-            Error::DuplicatePath(p) => write!(f, "chemin de profil en double: {p:?}"),
+            Error::ManifestMismatch(m) => write!(f, "inconsistent index/manifest: {m}"),
+            Error::UnsafePath(p) => write!(f, "profile path refused: {p:?}"),
+            Error::DuplicatePath(p) => write!(f, "duplicate profile path: {p:?}"),
             Error::BadField(m) => f.write_str(m),
-            Error::TooLarge { bytes } => write!(f, "pack de {bytes} octets: limite 4 Gio"),
+            Error::TooLarge { bytes } => write!(f, "pack of {bytes} bytes: limit 4 GiB"),
             Error::VersionConflict {
                 path,
                 existing,
                 incoming,
             } => write!(
                 f,
-                "profil {path:?}: version installée v{existing} > pack v{incoming} — refus d'écraser une version supérieure"
+                "profile {path:?}: installed version v{existing} > pack v{incoming} — refusing to overwrite a newer version"
             ),
             Error::SameVersionConflict { path, version } => write!(
                 f,
-                "profil {path:?}: même révision v{version} mais contenu différent — refus d'écraser"
+                "profile {path:?}: same revision v{version} but different content — refusing to overwrite"
             ),
         }
     }

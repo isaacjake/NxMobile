@@ -185,60 +185,60 @@ enum ShaderPackSync {
         }
         guard !stop.isSet else { return false }
         guard let key = key(titleID: titleID, chain: chain, flags: flags) else {
-            log("shader pack NAS: synchronisation ignorée (empreinte du compilateur AIR ou nom de pack indisponible)")
+            log("shader pack NAS: sync skipped (AIR compiler fingerprint or pack name unavailable)")
             return false
         }
         let fm = FileManager.default
         let dest = Engine.documents.appendingPathComponent(ShaderPackSyncLogic.packFileName(key))
         if fm.fileExists(atPath: dest.path) { return false }   // a pack already waits for stage 3
         guard let r = remote(src, key: key) else {
-            log("shader pack NAS: \(src.name) n'est pas utilisable (clé du serveur ou mot de passe manquant)")
+            log("shader pack NAS: \(src.name) cannot be used (server key or password missing)")
             return false
         }
         // a pack stage 3 would not take as it is (no library of this chain, no map) does not hold a fetch back
         let local = isReady(key) ? localSummary(key) : nil
-        log("shader pack NAS: recherche de \(ShaderPackSyncLogic.packFileName(key)) sur \(src.name) (\(ShaderPackSyncLogic.modeFolder(key))/\(key.profile)/\(key.chain))…")
+        log("shader pack NAS: looking for \(ShaderPackSyncLogic.packFileName(key)) sur \(src.name) (\(ShaderPackSyncLogic.modeFolder(key))/\(key.profile)/\(key.chain))…")
         let metaEntry: SFTP.Entry?, packEntry: SFTP.Entry?
         switch await list(r, key: key) {
         case .files(let m, let p): (metaEntry, packEntry) = (m, p)
         case .empty: (metaEntry, packEntry) = (nil, nil)
         case .timedOut:
-            log("shader pack NAS: \(src.name) ne répond pas, synchronisation ignorée")
+            log("shader pack NAS: \(src.name) does not respond, sync skipped")
             return false
         case .failed(let why):
-            log("shader pack NAS: liste impossible (\(why)), synchronisation ignorée")
+            log("shader pack NAS: could not list (\(why)), sync skipped")
             return false
         }
         var meta: ShaderPackSyncLogic.Meta?
         if let metaEntry { meta = await fetchMeta(r, entry: metaEntry) }
         if metaEntry != nil, meta == nil {
-            log("[ORANGE] shader pack NAS: fiche \(ShaderPackSyncLogic.metaFileName(key)) illisible, pack ignoré")
+            log("[ORANGE] shader pack NAS: record \(ShaderPackSyncLogic.metaFileName(key)) cannot be read, pack ignored")
             return false
         }
         let decision = ShaderPackSyncLogic.pullDecision(key: key, local: local, remote: meta, remoteTarSize: packEntry?.size)
         switch decision {
         case .pull: break
         case .noRemote:
-            log("shader pack NAS: aucun pack pour \(key.titleID) avec ce compilateur et cette chaîne")
+            log("shader pack NAS: no pack for \(key.titleID) with this compiler and this chain")
             return false
         case .incompatible:
-            log("[ORANGE] shader pack NAS: la fiche du pack ne correspond pas à cette app (compilateur, chaîne ou profil), pack ignoré")
+            log("[ORANGE] shader pack NAS: the pack's record does not match this app (compiler, chain or profile), pack ignored")
             return false
         case .badRemote:
-            log("[ORANGE] shader pack NAS: le pack de \(key.titleID) est absent ou incomplet sur \(src.name), ignoré")
+            log("[ORANGE] shader pack NAS: the pack of \(key.titleID) is missing or incomplete on \(src.name), ignored")
             return false
         case .upToDate, .keepLocal:
-            log("shader pack NAS: le pack local de \(key.titleID) est à jour")
+            log("shader pack NAS: the local pack of \(key.titleID) is up to date")
             return false
         }
         guard let meta, let packEntry, !stop.isSet else { return false }
         guard ShaderPackSyncLogic.hasRoom(packBytes: meta.size, free: freeBytes()) else {
-            log("[ORANGE] shader pack NAS: pas assez de place pour \(byteText(meta.size)) (et son installation), pack ignoré")
+            log("[ORANGE] shader pack NAS: not enough space for \(byteText(meta.size)) (and its installation), pack ignored")
             return false
         }
         let part = fm.temporaryDirectory.appendingPathComponent("shader-sync-\(key.titleID)-\(UUID().uuidString).tar.part")
         defer { try? fm.removeItem(at: part) }
-        log("shader pack NAS: téléchargement de \(byteText(meta.size))…")
+        log("shader pack NAS: downloading \(byteText(meta.size))…")
         let cancel = CancelFlag()
         let watch = StallWatch(limit: stallTimeout)
         let (cfg, secret, passphrase, path, size) = (r.cfg, r.secret, r.passphrase, packEntry.path, meta.size)
@@ -250,25 +250,25 @@ enum ShaderPackSync {
             }
         }.value
         guard rc == 0 else {
-            log(stop.isSet ? "shader pack NAS: téléchargement arrêté avec la construction"
-                : rc == SFTP.cancelled ? "shader pack NAS: téléchargement interrompu (plus de données depuis \(Int(stallTimeout)) s), la construction continue"
-                : "shader pack NAS: téléchargement impossible (\(Engine.lastError())), la construction continue")
+            log(stop.isSet ? "shader pack NAS: download stopped with the build"
+                : rc == SFTP.cancelled ? "shader pack NAS: download interrupted (no data for \(Int(stallTimeout)) s), the build continues"
+                : "shader pack NAS: could not download (\(Engine.lastError())), the build continues")
             return false
         }
         let got = SourceStore.liveFileSize(atPath: part.path)
         guard got == meta.size, let sha = try? ShaderPackTransfer.sha256Hex(of: part), sha == meta.sha256 else {
-            log("[RED] shader pack NAS: taille ou empreinte SHA-256 invalide pour \(key.titleID), pack ignoré")
+            log("[RED] shader pack NAS: invalid size or SHA-256 fingerprint for \(key.titleID), pack ignored")
             return false
         }
         if fm.fileExists(atPath: dest.path) || stop.isSet { return false }
         do {
             try fm.moveItem(at: part, to: dest)
         } catch {
-            log("shader pack NAS: pack non déposé (\(error.localizedDescription))")
+            log("shader pack NAS: pack not put in place (\(error.localizedDescription))")
             return false
         }
-        log("shader pack NAS: \(ShaderPackSyncLogic.packFileName(key)) téléchargé depuis \(src.name) — installation au stage 3")
-        await MainActor.run { RunJournal.app("shader pack NAS: \(key.titleID) récupéré de \(src.name) (\(meta.shaders) shaders, \(meta.made))") }
+        log("shader pack NAS: \(ShaderPackSyncLogic.packFileName(key)) downloaded from \(src.name) — installed at stage 3")
+        await MainActor.run { RunJournal.app("shader pack NAS: \(key.titleID) fetched from \(src.name) (\(meta.shaders) shaders, \(meta.made))") }
         return true
     }
 
@@ -328,7 +328,7 @@ enum ShaderPackSync {
                     guard ok, UploadStore.shared.targets.contains(where: { $0.id == sourceId }) else { cleanup(); return }
                     // the sidecar goes last: until it is there, the NAS's old one does not describe the new pack, and a fetch refuses it (size, SHA-256)
                     UploadStore.shared.upload(file: p.meta, kind: .shaders, title: title, components: p.metaComponents, to: sourceId) { ok in
-                        RunJournal.app(ok ? "shader pack NAS: \(tid) envoyé (\(p.shaders) shaders)" : "shader pack NAS: fiche de \(tid) non envoyée")
+                        RunJournal.app(ok ? "shader pack NAS: \(tid) sent (\(p.shaders) shaders)" : "shader pack NAS: record of \(tid) not sent")
                         cleanup()
                     }
                     if !UploadStore.shared.isRunning(file: p.meta, kind: .shaders) { cleanup() }
@@ -353,7 +353,7 @@ enum ShaderPackSync {
         guard isReady(key), let local = localSummary(key) else { return nil }
         guard ShaderPackSyncLogic.pushDecision(key: key, local: local, remote: nil) == .push else { return nil }
         guard local.bytes <= ShaderPackSyncLogic.maxPackBytes else {
-            await note("\(titleID) non envoyé : pack de \(byteText(local.bytes)), plus que la limite")
+            await note("\(titleID) not sent: pack of \(byteText(local.bytes)), over the limit")
             return nil
         }
         guard let r = remote(src, key: key) else { return nil }
@@ -363,21 +363,21 @@ enum ShaderPackSync {
             if let m { remoteMeta = await fetchMeta(r, entry: m) }
         case .empty: remoteMeta = nil
         case .timedOut:
-            await note("\(src.name) ne répond pas, \(titleID) non envoyé")
+            await note("\(src.name) does not respond, \(titleID) not sent")
             return nil
         case .failed(let why):
-            await note("liste impossible (\(why)), \(titleID) non envoyé")
+            await note("could not list (\(why)), \(titleID) not sent")
             return nil
         }
         switch ShaderPackSyncLogic.pushDecision(key: key, local: local, remote: remoteMeta) {
         case .push: break
         case .upToDate, .notShareable: return nil
         case .remoteNewer:
-            await note("\(titleID) non envoyé : \(src.name) a un pack plus récent")
+            await note("\(titleID) not sent: \(src.name) has a newer pack")
             return nil
         }
         if let free = freeBytes(), free > 0, local.bytes + ShaderPackSyncLogic.freeMargin > free {
-            await note("\(titleID) non envoyé : pas assez de place pour l'archive (\(byteText(local.bytes)))")
+            await note("\(titleID) not sent: not enough space for the archive (\(byteText(local.bytes)))")
             return nil
         }
         let fm = FileManager.default
@@ -392,7 +392,7 @@ enum ShaderPackSync {
             ibuilder_shader_pack_export(d, t, p, o, &errBuf, Int32(errBuf.count))
         } } } }
         guard rc == 0 else {
-            await note("export de \(titleID) impossible (\(String(cString: errBuf)))")
+            await note("could not export \(titleID) (\(String(cString: errBuf)))")
             return nil
         }
         // the pack may have changed while it was archived (a top-up): what is sent is described by what was read, or not sent
@@ -467,7 +467,7 @@ enum ShaderPackSync {
         case .files(let files):
             if let entry = files.first(where: { $0.rel == "pso_user.tsv" }) {
                 guard entry.size > 0, entry.size <= Int64(ShaderDeltaSyncLogic.maxPsoBytes) else {
-                    log("pso_user NAS: fichier distant hors limites pour \(tid), synchronisation ignorée")
+                    log("pso_user NAS: remote file out of bounds for \(tid), sync skipped")
                     return
                 }
                 let cancel = CancelFlag()
@@ -480,7 +480,7 @@ enum ShaderPackSync {
                     }
                 }.value
                 guard rc == 0, let text = try? String(contentsOf: tmp, encoding: .utf8) else {
-                    log("pso_user NAS: lecture impossible sur \(src.name) pour \(tid), écriture annulée")
+                    log("pso_user NAS: could not read on \(src.name) for \(tid), write canceled")
                     return
                 }
                 remoteText = text
@@ -488,10 +488,10 @@ enum ShaderPackSync {
         case .empty:
             remoteText = ""
         case .timedOut:
-            log("pso_user NAS: \(src.name) ne répond pas pour \(tid), synchronisation ignorée")
+            log("pso_user NAS: \(src.name) does not respond for \(tid), sync skipped")
             return
         case .failed(let why):
-            log("pso_user NAS: liste impossible (\(why)) pour \(tid), synchronisation ignorée")
+            log("pso_user NAS: could not list (\(why)) for \(tid), sync skipped")
             return
         }
 
@@ -499,7 +499,7 @@ enum ShaderPackSync {
         if merged.changedLocal {
             try? FileManager.default.createDirectory(at: localURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? Data(merged.mergedText.utf8).write(to: localURL, options: .atomic)
-            log("pso_user NAS: \(merged.addedFromRemote) pipeline(s) fusionné(s) depuis \(src.name) pour \(tid) (total \(merged.totalRows))")
+            log("pso_user NAS: \(merged.addedFromRemote) pipeline(s) merged from \(src.name) for \(tid) (total \(merged.totalRows))")
         }
         if merged.remoteMissingLocalRows, !merged.mergedText.isEmpty {
             let outTmp = FileManager.default.temporaryDirectory.appendingPathComponent("shader-sync-pso-push-\(tid)-\(UUID().uuidString).tsv")
@@ -515,7 +515,7 @@ enum ShaderPackSync {
                     }
                 }.value
                 if rc == 0 {
-                    log("pso_user NAS: \(merged.totalRows) pipeline(s) envoyé(s) sur \(src.name) pour \(tid)")
+                    log("pso_user NAS: \(merged.totalRows) pipeline(s) sent to \(src.name) for \(tid)")
                 }
             }
         }
@@ -574,7 +574,7 @@ enum ShaderPackSync {
             try? Data(ShaderDeltaSyncLogic.formatAppliedDeltas(applied).utf8).write(to: appliedURL, options: .atomic)
         }
         if totalImported > 0 {
-            log("CAS delta NAS: \(totalImported) nouveau(x) shader(s) importé(s) dans cas-\(chain).pack")
+            log("CAS delta NAS: \(totalImported) new shader(s) imported into cas-\(chain).pack")
         }
     }
 
@@ -594,7 +594,7 @@ enum ShaderPackSync {
               !localEntries.isEmpty else {
             let keepOn = await MainActor.run { AppSettings.bool("shader_cache_keep", default: false) }
             if !keepOn {
-                log("CAS delta NAS: envoi ignoré (« Garder le cache de traduction » est désactivé)")
+                log("CAS delta NAS: upload skipped (“Keep the translation cache” is off)")
             }
             return
         }
@@ -604,7 +604,7 @@ enum ShaderPackSync {
         case .files(let files):
             if let manifestEntry = files.first(where: { $0.rel == "digests.txt" }) {
                 guard manifestEntry.size > 0, manifestEntry.size <= 16 * 1024 * 1024 else {
-                    log("CAS delta NAS: digests.txt distant hors limites sur \(src.name), envoi annulé")
+                    log("CAS delta NAS: remote digests.txt out of bounds on \(src.name), upload canceled")
                     return
                 }
                 let tmpM = FileManager.default.temporaryDirectory.appendingPathComponent("shader-sync-cas-digests-\(UUID().uuidString).txt")
@@ -619,7 +619,7 @@ enum ShaderPackSync {
                     }
                 }.value
                 guard rc == 0, let text = try? String(contentsOf: tmpM, encoding: .utf8) else {
-                    log("CAS delta NAS: lecture de digests.txt impossible sur \(src.name), envoi annulé")
+                    log("CAS delta NAS: could not read digests.txt on \(src.name), upload canceled")
                     return
                 }
                 remoteDigests = ShaderDeltaSyncLogic.parseDigestManifest(text)
@@ -627,10 +627,10 @@ enum ShaderPackSync {
         case .empty:
             remoteDigests = []
         case .timedOut:
-            log("CAS delta NAS: \(src.name) ne répond pas, envoi annulé")
+            log("CAS delta NAS: \(src.name) does not respond, upload canceled")
             return
         case .failed(let why):
-            log("CAS delta NAS: liste impossible (\(why)), envoi annulé")
+            log("CAS delta NAS: could not list (\(why)), upload canceled")
             return
         }
 
@@ -679,7 +679,7 @@ enum ShaderPackSync {
                 }
             }.value
             if rcM == 0 {
-                log("CAS delta NAS: \(exp.exported) nouveau(x) shader(s) envoyé(s) (\(byteText(exp.bytes)), \(exp.skipped) déjà présents)")
+                log("CAS delta NAS: \(exp.exported) new shader(s) sent (\(byteText(exp.bytes)), \(exp.skipped) already present)")
             }
         }
     }

@@ -372,11 +372,11 @@ enum CertTeamCheck {
 
     /// The certificate in one log line: team, the app's team, expiry, first bytes of the public certificate's SHA-256. Nothing secret, no name.
     static func logFacts(forPKCS12 data: Data, passphrase: String, appTeamID: String? = SigningInspector.current.teamIdentifier) -> String {
-        guard case .ok(let der) = inspectPKCS12(data, passphrase: passphrase) else { return "certificat non vérifiable" }
+        guard case .ok(let der) = inspectPKCS12(data, passphrase: passphrase) else { return "certificate cannot be checked" }
         let details = certificateDetails(fromCertificateDER: der)
         let print = SHA256.hash(data: der).prefix(4).map { String(format: "%02x", $0) }.joined()
         let expiry = details?.notAfter.map { ISO8601DateFormatter().string(from: $0) } ?? "?"
-        return "équipe \(details?.teamID ?? "?") (app : \(appTeamID ?? "?")), expire \(expiry), empreinte \(print)"
+        return "team \(details?.teamID ?? "?") (app: \(appTeamID ?? "?")), expires \(expiry), fingerprint \(print)"
     }
 
     static func loadMetadata(defaults: UserDefaults = .standard) -> CertDetails? {

@@ -241,7 +241,7 @@ struct ControlsSheet: View {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: fileURL, options: .atomic)
             error = nil
-            RunJournal.app("commandes : \(L.entries(m).count) bouton(s) changé(s)\(dropModels ? ", réglages par manette effacés" : "")")
+            RunJournal.app("controls: \(L.entries(m).count) button(s) changed\(dropModels ? ", per-controller settings cleared" : "")")
         } catch {
             self.error = String(localized: "Non enregistré : \(error.localizedDescription)")
         }

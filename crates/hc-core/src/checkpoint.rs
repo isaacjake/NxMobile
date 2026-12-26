@@ -104,21 +104,21 @@ impl Checkpoint {
         check_game(&self.game)?;
         if self.stage == 0 || self.stage > MAX_STAGE {
             return Err(Error::bad(format!(
-                "checkpoint: stage {} hors de 1..={MAX_STAGE}",
+                "checkpoint: stage {} outside 1..={MAX_STAGE}",
                 self.stage
             )));
         }
         if self.stage_name.is_empty() || self.stage_name.len() > 64 {
-            return Err(Error::bad("checkpoint: stage_name vide ou trop long"));
+            return Err(Error::bad("checkpoint: stage_name empty or too long"));
         }
         if !self.fraction.is_finite() || !(0.0..=1.0).contains(&self.fraction) {
             return Err(Error::bad(format!(
-                "checkpoint: fraction {} hors de 0..=1",
+                "checkpoint: fraction {} outside 0..=1",
                 self.fraction
             )));
         }
         if self.ts <= 0 {
-            return Err(Error::bad("checkpoint: timestamp absent"));
+            return Err(Error::bad("checkpoint: timestamp missing"));
         }
         Ok(())
     }
@@ -155,18 +155,18 @@ pub fn path_for(documents: &Path, game: &str) -> PathBuf {
 
 fn check_game(game: &str) -> Result<()> {
     if game.is_empty() || game.len() > 64 {
-        return Err(Error::bad("checkpoint: game vide ou trop long"));
+        return Err(Error::bad("checkpoint: game empty or too long"));
     }
     if !game
         .bytes()
         .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-')
     {
         return Err(Error::bad(format!(
-            "checkpoint: game {game:?} contient un caractère hors [A-Za-z0-9._-]"
+            "checkpoint: game {game:?} contains a character outside [A-Za-z0-9._-]"
         )));
     }
     if game == "." || game == ".." {
-        return Err(Error::bad("checkpoint: game ne peut pas être . ou .."));
+        return Err(Error::bad("checkpoint: game cannot be . or .."));
     }
     Ok(())
 }
@@ -199,8 +199,7 @@ pub fn save(path: &Path, cp: &Checkpoint) -> Result<()> {
 
 /// Lit et valide le checkpoint `path` à l'instant `now`.
 pub fn load(path: &Path, now: i64) -> Result<Checkpoint> {
-    let text =
-        fs::read(path).map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+    let text = fs::read(path).map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
     parse(&text, now).map_err(|e| match e {
         // le chemin n'est pas dans le JSON: on l'ajoute au message
         Error::BadField(m) => Error::BadField(format!("{}: {m}", path.display())),
@@ -231,7 +230,7 @@ pub fn load_for(documents: &Path, game: &str, now: i64) -> Result<Option<Checkpo
     match fs::metadata(&path) {
         Ok(_) => load(&path, now).map(Some),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(Error::io(format!("stat de {}", path.display()), e)),
+        Err(e) => Err(Error::io(format!("stat of {}", path.display()), e)),
     }
 }
 
@@ -313,10 +312,7 @@ impl CheckpointWriter {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => {
-                return Err(Error::io(
-                    format!("suppression de {}", self.path.display()),
-                    e,
-                ));
+                return Err(Error::io(format!("deleting {}", self.path.display()), e));
             }
         }
         self.last = None;

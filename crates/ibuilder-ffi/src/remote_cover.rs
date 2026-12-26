@@ -85,7 +85,7 @@ impl Cached {
     fn fetch_counted(&self, st: &mut State, offset: u64, len: usize) -> io::Result<Arc<Vec<u8>>> {
         if self.stats.fetched.load(Ordering::Relaxed) + len as u64 > self.budget {
             self.stats.over_budget.store(true, Ordering::Relaxed);
-            return Err(io::Error::other("budget d'octets dépassé"));
+            return Err(io::Error::other("byte budget exceeded"));
         }
         let data = (st.fetch)(offset, len)?;
         self.stats
@@ -109,7 +109,7 @@ impl ReadAt for Cached {
         let mut st = self
             .state
             .lock()
-            .map_err(|_| io::Error::other("lecteur verrouillé"))?;
+            .map_err(|_| io::Error::other("reader locked"))?;
         if want >= DIRECT {
             let data = self.fetch_counted(&mut st, offset, want)?;
             let n = data.len().min(want);
@@ -209,7 +209,7 @@ pub fn read_cover_arch_and_build(
                     jpeg,
                     title_id: c.title_id.unwrap_or(0),
                 },
-                None => Outcome::NoIcon("le paquet ne contient pas d'icône".into()),
+                None => Outcome::NoIcon("the package contains no icon".into()),
             },
             Err(_) if over(stats) => Outcome::OverBudget,
             Err(e) => Outcome::Failed(e.to_string()),
@@ -240,7 +240,7 @@ fn table(src: &dyn ReadAt, at: u64, entry: u64) -> Result<Vec<u8>, String> {
     let names = u32::from_le_bytes(head[8..12].try_into().unwrap()) as u64;
     let need = 0x10 + entry * count + names;
     if need > MAX_TABLE {
-        return Err(format!("table de {need} octets refusée"));
+        return Err(format!("table of {need} bytes refused"));
     }
     read_exact(src, at, need as usize).map_err(|e| io_text(&e))
 }
@@ -254,7 +254,7 @@ fn parts(src: &dyn ReadAt) -> Result<Vec<Part>, String> {
         let root_t = hfs0::Hfs0::parse(&rt, len, root).map_err(|e| e.to_string())?;
         let secure = root_t
             .find(hfs0::secure_partition_name())
-            .ok_or("XCI sans partition secure")?;
+            .ok_or("XCI without a secure partition")?;
         let st = table(src, secure.offset, 0x40)?;
         let secure_end = secure
             .offset
@@ -371,7 +371,7 @@ fn decrypt_title_key(
     }
     let kek = keys
         .titlekek(master_rev)
-        .map_err(|_| TicketError::Other("prod.keys sans titlekek pour cette génération".into()))?;
+        .map_err(|_| TicketError::Other("prod.keys has no titlekek for this generation".into()))?;
     let block: [u8; 16] = t[0x180..0x190].try_into().unwrap();
     // AES-128-ECB decrypt of the title key block with the titlekek
     Ok(hc_keys::aes_kek(&kek, &block))
@@ -384,7 +384,7 @@ fn nx_cover_and_arch(
     let header_key = keys
         .get(nca::HEADER_KEY)
         .and_then(|k| k.as32())
-        .ok_or("prod.keys sans header_key")?;
+        .ok_or("prod.keys has no header_key")?;
     let xts = Xts::new(header_key);
     let all = parts(src)?;
     let outcome = nx_cover_parts(src, &all, &xts, keys)?;
@@ -533,31 +533,29 @@ fn nx_cover_parts(
     }
     let Some((part, h)) = found else {
         return Ok(if readable == 0 {
-            Outcome::Failed("aucune NCA lisible avec cette prod.keys (header_key ne correspond pas, ou fichier illisible)".into())
+            Outcome::Failed("no NCA can be read with this prod.keys (header_key does not match, or unreadable file)".into())
         } else {
-            Outcome::NoIcon("aucune NCA de type control dans le fichier".into())
+            Outcome::NoIcon("no control NCA in the file".into())
         });
     };
     if part.name.ends_with(".ncz") {
         return Ok(Outcome::NoIcon(
-            "NCA du control compressée (.ncz) : non lue avant le téléchargement".into(),
+            "compressed control NCA (.ncz): not read before the download".into(),
         ));
     }
-    let section = h
-        .romfs_section()
-        .ok_or("la NCA du control n'a pas de RomFS")?;
+    let section = h.romfs_section().ok_or("the control NCA has no RomFS")?;
     if section.encryption_type().is_skip_layer_hash()
         || !(section.encryption == 1 || section.encryption == 3)
     {
         return Ok(Outcome::NoIcon(format!(
-            "section du control chiffrée en {} : non prise en charge",
+            "control section encrypted as {}: not supported",
             section.encryption_type()
         )));
     }
     let fs_at = nca::FS_HEADER_AT + section.index * nca::FS_HEADER_STRIDE;
     let fs = &h.raw[fs_at..fs_at + 0x200];
     let ivfc = romfs::Ivfc::parse(&fs[8..8 + romfs::IVFC_SUPERBLOCK_LEN])
-        .ok_or("section du control sans superbloc IVFC")?;
+        .ok_or("control section without an IVFC superblock")?;
     let (base, dlen) = (ivfc.data_start() as u64, ivfc.data_len());
     let want = base
         .checked_add(dlen)
@@ -568,7 +566,7 @@ fn nx_cover_parts(
                 .is_some_and(|end| end <= part.size)
                 && *w <= MAX_CONTROL_NCA
         })
-        .ok_or("RomFS du control hors de sa NCA")?;
+        .ok_or("control RomFS outside its NCA")?;
     // the key: the NCA's own key area, else (a rights id) the ticket matching its rights id
     let key = if section.encryption == 1 {
         None
@@ -577,15 +575,14 @@ fn nx_cover_parts(
     } else {
         let Some(tik) = find_ticket(all, &h.rights_id()) else {
             return Ok(Outcome::NoIcon(
-                "NCA du control à rights id, sans ticket correspondant dans le fichier".into(),
+                "control NCA with a rights id, no matching ticket in the file".into(),
             ));
         };
         match decrypt_title_key(src, tik, keys, h.master_revision()) {
             Ok(k) => Some(k),
             Err(TicketError::Personalized) => {
                 return Ok(Outcome::NoIcon(
-                    "ticket personnalisé : la clé du titre n'est pas lisible hors de la console"
-                        .into(),
+                    "personalized ticket: the title key cannot be read outside the console".into(),
                 ));
             }
             Err(TicketError::Other(msg)) => return Err(msg),
@@ -594,28 +591,25 @@ fn nx_cover_parts(
     let control_off = part
         .offset
         .checked_add(section.offset())
-        .ok_or("RomFS du control : décalage hors limites")?;
+        .ok_or("control RomFS: offset out of bounds")?;
     let mut buf = read_exact(src, control_off, want as usize).map_err(|e| io_text(&e))?;
     if let Some(key) = key {
         Ctr::decrypt(&key, section.upper_counter(&h), section.offset(), &mut buf);
     }
     let image = &buf[base as usize..];
-    let tree = romfs::RomFs::parse(image).map_err(|e| {
-        format!("RomFS du control illisible ({e}) : la clé ne correspond sans doute pas")
-    })?;
+    let tree = romfs::RomFs::parse(image)
+        .map_err(|e| format!("unreadable control RomFS ({e}): the key probably does not match"))?;
     let Some(entry) = pick_icon(&tree.entries) else {
-        return Ok(Outcome::NoIcon(
-            "aucune icône dans la NCA du control".into(),
-        ));
+        return Ok(Outcome::NoIcon("no icon in the control NCA".into()));
     };
     let end = entry
         .offset
         .checked_add(entry.size)
         .filter(|e| *e <= image.len() as u64)
-        .ok_or("icône hors du RomFS")?;
+        .ok_or("icon outside the RomFS")?;
     let jpeg = image[entry.offset as usize..end as usize].to_vec();
     if jpeg.len() < 4 || jpeg[..2] != [0xFF, 0xD8] {
-        return Ok(Outcome::NoIcon("l'icône n'est pas une image JPEG".into()));
+        return Ok(Outcome::NoIcon("the icon is not a JPEG image".into()));
     }
     Ok(Outcome::Icon {
         jpeg,
@@ -680,7 +674,7 @@ pub fn fetch_remote_exefs(
     let header_key = keys
         .get(nca::HEADER_KEY)
         .and_then(|k| k.as32())
-        .ok_or("prod.keys sans header_key")?;
+        .ok_or("prod.keys has no header_key")?;
     let xts = Xts::new(header_key);
     let all = parts(&rf)?;
     let mut saw_program = false;
@@ -723,9 +717,9 @@ pub fn fetch_remote_exefs(
     }
     let Some((_, part, h, exefs)) = best else {
         return Err(if saw_program {
-            "aucune section ExeFS lisible dans la NCA programme".into()
+            "no readable ExeFS section in the program NCA".into()
         } else {
-            "aucune NCA programme dans le conteneur distant".into()
+            "no program NCA in the remote container".into()
         });
     };
     let upper = exefs.upper_counter(&h);
@@ -733,14 +727,13 @@ pub fn fetch_remote_exefs(
         1 => None,
         3 => {
             if h.has_rights_id() {
-                let tik = find_ticket(&all, &h.rights_id()).ok_or(
-                    "NCA programme à rights id, sans ticket correspondant dans le fichier",
-                )?;
+                let tik = find_ticket(&all, &h.rights_id())
+                    .ok_or("program NCA with a rights id, no matching ticket in the file")?;
                 match decrypt_title_key(&rf, tik, keys, h.master_revision()) {
                     Ok(k) => Some(k),
                     Err(TicketError::Personalized) => {
                         return Err(
-                            "ticket personnalisé : la clé du titre n'est pas lisible hors de la console"
+                            "personalized ticket: the title key cannot be read outside the console"
                                 .into(),
                         );
                     }
@@ -749,14 +742,12 @@ pub fn fetch_remote_exefs(
             } else {
                 Some(
                     h.content_key(keys, 2)
-                        .ok_or("clé de contenu ExeFS absente de prod.keys")?,
+                        .ok_or("ExeFS content key missing from prod.keys")?,
                 )
             }
         }
         other => {
-            return Err(format!(
-                "chiffrement ExeFS non supporté à distance ({other})"
-            ));
+            return Err(format!("ExeFS encryption not supported remotely ({other})"));
         }
     };
     let read_sec = |rel: u64, len: usize| -> Result<Vec<u8>, String> {
@@ -767,12 +758,12 @@ pub fn fetch_remote_exefs(
             .checked_add(len)
             .map(|n| n.div_ceil(16) * 16)
             .filter(|&s| (s as u64) <= budget)
-            .ok_or_else(|| format!("ExeFS lecture trop grande ({len} octets)"))?;
+            .ok_or_else(|| format!("ExeFS read too large ({len} bytes)"))?;
         let off = part
             .offset
             .checked_add(exefs.offset())
             .and_then(|o| o.checked_add(base))
-            .ok_or("ExeFS décalage hors limites")?;
+            .ok_or("ExeFS offset out of bounds")?;
         let mut raw = read_exact(&rf, off, span).map_err(|e| io_text(&e))?;
         if let Some(k) = &sec_key {
             Ctr::decrypt(k, upper, exefs.offset() + base, &mut raw);
@@ -784,7 +775,7 @@ pub fn fetch_remote_exefs(
     let at = window
         .windows(4)
         .position(|w| w == b"PFS0")
-        .ok_or("en-tête PFS0 ExeFS introuvable")?;
+        .ok_or("ExeFS PFS0 header not found")?;
     let pfs = match Pfs0::parse(&window[at..], exefs.size() - at as u64) {
         Ok(p) => p,
         Err(hc_vfs::Error::TooShort(_)) if window.len() < exefs.size().min(MAX_TABLE) as usize => {
@@ -804,8 +795,8 @@ pub fn fetch_remote_exefs(
         }
         let rel = (at as u64)
             .checked_add(e.offset)
-            .ok_or("ExeFS décalage d'entrée hors limites")?;
-        let len = usize::try_from(e.size).map_err(|_| "ExeFS taille d'entrée hors limites")?;
+            .ok_or("ExeFS entry offset out of bounds")?;
+        let len = usize::try_from(e.size).map_err(|_| "ExeFS entry size out of bounds")?;
         let data = read_sec(rel, len)?;
         std::fs::write(dest.join(name), &data).map_err(|err| err.to_string())?;
         written.push(name.to_string());
@@ -867,7 +858,7 @@ pub fn run_batch(
                 "keys",
                 None,
                 0,
-                "prod.keys absent : la couverture d'un .nsp, .xci ou .nsz se lit avec",
+                "prod.keys missing: the cover of an .nsp, .xci or .nsz is read with it",
                 None,
                 None,
             ));
@@ -899,7 +890,7 @@ pub fn run_batch(
                             "failed",
                             Some(&stats),
                             title_id,
-                            &format!("couverture non écrite : {e}"),
+                            &format!("cover not written: {e}"),
                             arch,
                             build,
                         )
@@ -907,12 +898,12 @@ pub fn run_batch(
                 }
             }
             Outcome::NoIcon(why) => line("none", Some(&stats), 0, &why, arch, build),
-            Outcome::NeedsKeys => line("keys", Some(&stats), 0, "prod.keys requis", None, None),
+            Outcome::NeedsKeys => line("keys", Some(&stats), 0, "prod.keys required", None, None),
             Outcome::OverBudget => line(
                 "budget",
                 Some(&stats),
                 0,
-                &format!("plus de {budget} octets à lire : couverture générée à la place"),
+                &format!("more than {budget} bytes to read: a generated cover is used instead"),
                 None,
                 None,
             ),
@@ -925,7 +916,7 @@ pub fn run_batch(
 
 /// The error a transport gives for a range it did not read because of the cancel. NOT `ErrorKind::Interrupted`: `read_exact_at` retries that kind, forever here.
 fn cancelled_io() -> io::Error {
-    io::Error::other("lecture annulée")
+    io::Error::other("read canceled")
 }
 
 /// `fetch` that refuses to start a range once `flag` is set: a cancel then costs at most the range under way (and none on the LAN, whose ranged read stops on the
@@ -1129,7 +1120,7 @@ pub unsafe extern "C" fn ibuilder_lan_covers(
                 Ok(c) => Some(Arc::new(Mutex::new(c))),
                 Err(hc_forge_lan::Error::Cancelled) => None,
                 Err(e) => {
-                    set_error(format!("réseau local {addr}: {e}"));
+                    set_error(format!("local network {addr}: {e}"));
                     return E_IO;
                 }
             }
@@ -1144,7 +1135,7 @@ pub unsafe extern "C" fn ibuilder_lan_covers(
                 until_cancelled(bridge.shared(), move |off: u64, len: usize| {
                     let mut c = client
                         .lock()
-                        .map_err(|_| io::Error::other("client verrouillé"))?;
+                        .map_err(|_| io::Error::other("client locked"))?;
                     // every ranged GET stops on the flag, a DATA frame half received included (the socket is shut down under the read): the session ends there
                     match c.read_range_with_cancel(&id, off, len as u64, &flag) {
                         Ok(b) => Ok(b),
@@ -1203,7 +1194,7 @@ pub unsafe extern "C" fn ibuilder_local_covers(
         let bridge = unsafe { crate::lan::CancelBridge::new(cancel) };
         let mut open = |it: &Item| -> Result<(Fetch, u64), String> {
             let file =
-                std::fs::File::open(&it.remote).map_err(|e| format!("lecture impossible : {e}"))?;
+                std::fs::File::open(&it.remote).map_err(|e| format!("could not read: {e}"))?;
             let size = file.metadata().map_err(|e| e.to_string())?.len();
             Ok((
                 until_cancelled(bridge.shared(), move |off: u64, len: usize| {

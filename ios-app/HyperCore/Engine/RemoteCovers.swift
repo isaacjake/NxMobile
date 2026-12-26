@@ -401,7 +401,7 @@ final class RemoteCovers: ObservableObject {
             if ext != "nup", !haveKeys { keysNote = true; continue }
             todo.append((r, ext))
         }
-        if keysNote { RunJournal.app("couvertures : prod.keys absent, la couverture d'un .nsp / .xci / .nsz se lit avec (celles des .nup n'en ont pas besoin)") }
+        if keysNote { RunJournal.app("covers: prod.keys missing, the cover of an .nsp / .xci / .nsz is read with it (.nup covers do not need it)") }
         guard !todo.isEmpty else { return }
         running = true
         let cancel = CancelFlag()
@@ -451,7 +451,7 @@ final class RemoteCovers: ObservableObject {
         if src.kind == .folder {
             guard let bookmark = src.bookmark else { return .failure(SourceError(text: "signet perdu")) }
             var stale = false
-            guard let url = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return .failure(SourceError(text: "signet introuvable")) }
+            guard let url = try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return .failure(SourceError(text: "bookmark not found")) }
             scoped = url.startAccessingSecurityScopedResource()
             root = url
             for (r, ext) in todo where !r.remote.contains(where: { $0 == "\t" || $0 == "\n" || $0 == "\r" }) { items += "\(key(r))\t\(url.appendingPathComponent(r.remote).path)\t\(r.size)\t\(ext)\n" }
@@ -502,7 +502,7 @@ final class RemoteCovers: ObservableObject {
             }
             return .success(lines)
         }
-        return .failure(SourceError(text: "résultat trop long"))
+        return .failure(SourceError(text: "result too long"))
     }
 
     /// Stops the covers read in flight (all sources, or only `sourceId`'s): the covers already read are kept, the others are tried at the next scan.
@@ -520,7 +520,7 @@ final class RemoteCovers: ObservableObject {
         var landed = 0
         switch result {
         case .failure(let e):
-            RunJournal.app("couvertures (\(src.name)) : lecture impossible : \(e.text) (réessayé au prochain lancement)")
+            RunJournal.app("covers (\(src.name)): could not read: \(e.text) (tried again at the next launch)")
             for (r, _) in todo { outcomes[Self.key(r)] = Outcome(status: "failed", size: r.size, why: e.text) }
         case .success(let lines):
             let byKey = Dictionary(lines.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
@@ -531,13 +531,13 @@ final class RemoteCovers: ObservableObject {
                 if !l.arch.isEmpty { archCache[k] = (r.size, l.arch, l.build) }
                 memory[k] = nil
                 missingCache.remove(k)
-                let cost = "lu en \(l.requests) requête\(l.requests > 1 ? "s" : ""), \(fileByteText(l.bytes))"
+                let cost = "read in \(l.requests) request\(l.requests > 1 ? "s" : ""), \(fileByteText(l.bytes))"
                 switch l.status {
-                case "icon": landed += 1; RunJournal.app("couverture : \(r.display) (\(whereText(src))) : lue avant le téléchargement, \(cost)\(l.arch.isEmpty ? "" : ", \(l.arch)")")
-                case "none": RunJournal.app("couverture : \(r.display) (\(whereText(src))) : aucune : \(l.message)\(l.arch.isEmpty ? "" : " (\(l.arch))")")
-                case "keys": RunJournal.app("couverture : \(r.display) (\(whereText(src))) : prod.keys requis")
-                case "budget": RunJournal.app("couverture : \(r.display) (\(whereText(src))) : plus de \(fileByteText(Self.budget)) à lire, couverture générée")
-                default: RunJournal.app("couverture : \(r.display) (\(whereText(src))) : lecture impossible : \(l.message) (réessayé au prochain lancement)")
+                case "icon": landed += 1; RunJournal.app("cover: \(r.display) (\(whereText(src))): read before the download, \(cost)\(l.arch.isEmpty ? "" : ", \(l.arch)")")
+                case "none": RunJournal.app("cover: \(r.display) (\(whereText(src))): none: \(l.message)\(l.arch.isEmpty ? "" : " (\(l.arch))")")
+                case "keys": RunJournal.app("cover: \(r.display) (\(whereText(src))): prod.keys required")
+                case "budget": RunJournal.app("cover: \(r.display) (\(whereText(src))): more than \(fileByteText(Self.budget)) to read, generated cover used")
+                default: RunJournal.app("cover: \(r.display) (\(whereText(src))): could not read: \(l.message) (tried again at the next launch)")
                 }
             }
         }

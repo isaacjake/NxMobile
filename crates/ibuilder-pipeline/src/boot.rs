@@ -114,7 +114,7 @@ fn previous_engine_of(ctx: &Ctx) -> previous_engine::Verdict {
     let stamp = fs::read_to_string(ctx.docs.framework_stamp()).ok();
     let Some(tid) = ctx.title_id() else {
         return previous_engine::Verdict::Refused(
-            "le jeu n'a pas d'identifiant dans profile.tsv".into(),
+            "the game has no identifier in profile.tsv".into(),
         );
     };
     previous_engine::verdict(

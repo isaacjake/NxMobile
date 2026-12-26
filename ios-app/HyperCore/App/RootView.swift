@@ -318,7 +318,7 @@ struct RootView: View {
             }
             // `-debugPlayer`: opens the game screen on a made-up game (no build, no boot), to look at the pad, the boot overlay and the external display
             if GameScreenController.debugPlayer, shelf.playing == nil {
-                shelf.playing = GameEntry(id: "0100DEB000000000", name: "Jeu de démonstration", icon: nil, built: true, flags: 0)
+                shelf.playing = GameEntry(id: "0100DEB000000000", name: "Demo game", icon: nil, built: true, flags: 0)
             }
             // « Appliquer et quitter » (Overlay C): wait until the initial library scan completes
             // so `library.games` is populated before consuming the single-use relaunch marker.
@@ -356,13 +356,13 @@ struct RootView: View {
         switch decision {
         case .launch(let tid):
             if let game = library.games.first(where: { $0.id.caseInsensitiveCompare(tid) == .orderedSame }) {
-                RunJournal.app("relance directe après « Appliquer et quitter » : \(tid)")
+                RunJournal.app("direct relaunch after “Apply and quit”: \(tid)")
                 if !BuildSlots.isActive(tid) {
                     let outcome = await Task.detached(priority: .userInitiated) {
                         BuildSlots.activate(titleID: tid)
                     }.value
                     if case .failed(let why) = outcome {
-                        RunJournal.app("relance directe refusée : \(why)")
+                        RunJournal.app("direct relaunch refused: \(why)")
                     } else {
                         shelf.playing = game
                     }
@@ -370,14 +370,14 @@ struct RootView: View {
                     shelf.playing = game
                 }
             } else {
-                RunJournal.app("relance directe ignorée : jeu \(tid) introuvable dans la bibliothèque")
+                RunJournal.app("direct relaunch ignored: game \(tid) not found in the library")
             }
         case .refusedLoop(let why):
-            RunJournal.app("relance directe refusée (garde-fou anti-boucle) : \(why)")
+            RunJournal.app("direct relaunch refused (loop guard): \(why)")
         case .expired:
-            RunJournal.app("relance directe ignorée : marqueur expiré")
+            RunJournal.app("direct relaunch ignored: marker expired")
         case .deferred(let why):
-            RunJournal.app("relance directe ignorée : \(why)")
+            RunJournal.app("direct relaunch ignored: \(why)")
         case .invalid, .none:
             break
         }

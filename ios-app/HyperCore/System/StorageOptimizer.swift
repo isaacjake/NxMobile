@@ -271,7 +271,7 @@ enum StorageOptimizer {
         let before = snapFolders.reduce(Int64(0)) { $0 + size($1) }
         for s in snaps { _ = Saves.delete(s) }
         total += max(0, before - snapFolders.reduce(Int64(0)) { $0 + size($1) })
-        RunJournal.app("stockage optimisé : \(plan.count) élément(s), \(byteText(total)) libérés")
+        RunJournal.app("storage optimized: \(plan.count) item(s), \(byteText(total)) freed")
         return total
     }
 }

@@ -201,7 +201,7 @@ final class GameScreenController: UIViewController {
                     ExternalDisplay.shared.syncHostAttachment()
                     syncedTVToHost = true
                 }
-                padRefused = true; padTimer?.invalidate(); padTimer = nil; RunJournal.app("manette tactile : cet hôte n'en a pas")
+                padRefused = true; padTimer?.invalidate(); padTimer = nil; RunJournal.app("touch controller: this host has none")
             }
             return   // 1: the boot has not dlopen'd the framework yet; the timer asks again
         }
@@ -468,7 +468,7 @@ final class GameScreenController: UIViewController {
         painter?.start()
         if ProcessInfo.processInfo.arguments.contains("-debugTV") {
             let b = UIButton(type: .system)
-            b.setTitle("debug : basculer la TV", for: .normal)
+            b.setTitle("debug: switch the TV", for: .normal)
             b.backgroundColor = UIColor.white.withAlphaComponent(0.85)
             b.layer.cornerRadius = 10
             b.accessibilityIdentifier = "debug-toggle-tv"
@@ -486,7 +486,7 @@ final class GameScreenController: UIViewController {
         let l = game.layer as? CAMetalLayer
         let s = l?.drawableSize ?? .zero
         let screen = game.window?.screen.bounds.size ?? .zero
-        return "drawable \(Int(s.width))x\(Int(s.height)) contentsScale \(l?.contentsScale ?? 0) sur \(Int(screen.width))x\(Int(screen.height)) pt · image sur l'écran externe : \(onDisplay)"
+        return "drawable \(Int(s.width))x\(Int(s.height)) contentsScale \(l?.contentsScale ?? 0) on \(Int(screen.width))x\(Int(screen.height)) pt · picture on the external display: \(onDisplay)"
     }
 }
 
@@ -531,7 +531,7 @@ private final class DebugPainter {
         cb.present(drawable)
         cb.commit()
         if frame % 30 == 0 {
-            let line = "drawable \(Int(size.width))x\(Int(size.height)) contentsScale \(layer.contentsScale) · image sur l'écran externe : \(ExternalDisplay.shared.onDisplay)\n"
+            let line = "drawable \(Int(size.width))x\(Int(size.height)) contentsScale \(layer.contentsScale) · picture on the external display: \(ExternalDisplay.shared.onDisplay)\n"
             if let h = try? FileHandle(forWritingTo: logURL) { _ = try? h.seekToEnd(); try? h.write(contentsOf: Data(line.utf8)); try? h.close() }
         }
     }

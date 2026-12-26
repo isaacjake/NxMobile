@@ -35,10 +35,10 @@ pub fn is_valid_public_key(pubkey: &[u8; 32]) -> bool {
 /// Vérifie `signature` sur `message` avec `pubkey`. Toute erreur est [`Error::Signature`].
 pub fn verify(pubkey: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> Result<()> {
     let key = VerifyingKey::from_bytes(pubkey)
-        .map_err(|_| Error::sig("clé publique invalide (point d'ordre faible ou non canonique)"))?;
+        .map_err(|_| Error::sig("invalid public key (low-order or non-canonical point)"))?;
     let sig = Signature::from_bytes(signature);
     key.verify_strict(message, &sig)
-        .map_err(|_| Error::sig("le manifeste ne correspond pas à la clé donnée"))
+        .map_err(|_| Error::sig("the manifest does not match the given key"))
 }
 
 #[cfg(test)]

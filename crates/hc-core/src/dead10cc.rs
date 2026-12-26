@@ -87,16 +87,11 @@ impl CloseReport {
 impl fmt::Display for CloseReport {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.dry_run {
-            return write!(
-                f,
-                "dry-run: {} fd ouverts {:?}",
-                self.found.len(),
-                self.found
-            );
+            return write!(f, "dry-run: {} open fds {:?}", self.found.len(), self.found);
         }
         write!(
             f,
-            "{} fermés, {} redirigés, {} échecs, {} trouvés",
+            "{} closed, {} redirected, {} failed, {} found",
             self.closed.len(),
             self.released.len(),
             self.failed.len(),
@@ -113,7 +108,7 @@ impl fmt::Display for CloseReport {
 pub fn open_fds() -> io::Result<Vec<i32>> {
     let mut fds = Vec::new();
     for entry in fs::read_dir(FD_DIR)
-        .map_err(|e| io::Error::new(e.kind(), format!("balayage de {FD_DIR}: {e}")))?
+        .map_err(|e| io::Error::new(e.kind(), format!("scanning {FD_DIR}: {e}")))?
     {
         let entry = entry?;
         if let Some(fd) = entry

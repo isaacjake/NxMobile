@@ -112,10 +112,10 @@ pub enum HostError {
 impl std::fmt::Display for HostError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            HostError::Pack(e) => write!(f, "pack moteur refusé : {e}"),
-            HostError::Image(m) => write!(f, "dylib illisible : {m}"),
-            HostError::Gate(g) => write!(f, "moteur incompatible : {g}"),
-            HostError::Busy(m) => write!(f, "changement de moteur refusé : {m}"),
+            HostError::Pack(e) => write!(f, "engine pack refused: {e}"),
+            HostError::Image(m) => write!(f, "unreadable dylib: {m}"),
+            HostError::Gate(g) => write!(f, "incompatible engine: {g}"),
+            HostError::Busy(m) => write!(f, "engine change refused: {m}"),
             HostError::Untrusted(m) => write!(f, "{m}"),
             HostError::Signer(m) => write!(f, "{m}"),
             HostError::Refused(m) => write!(f, "{m}"),
@@ -273,20 +273,21 @@ fn ensure_known_id(id: &str) -> Result<(), HostError> {
         return Ok(());
     }
     Err(HostError::Refused(
-        "identifiant de moteur inconnu : un SHA-256 (64 chiffres hexadécimaux) ou « bundled » est attendu".into(),
+        "unknown engine identifier: a SHA-256 (64 hexadecimal digits) or “bundled” is expected"
+            .into(),
     ))
 }
 
 /// Pourquoi l'éditeur d'un moteur déjà gardé ne permet pas de l'utiliser (`None`: il est de confiance).
 fn distrust_reason(e: &Entry, trust: &TrustList) -> Option<String> {
     if e.publisher.is_empty() {
-        return Some("l'éditeur de ce moteur est inconnu (installé sans clé d'éditeur) : il ne peut plus être utilisé".into());
+        return Some("this engine's publisher is unknown (installed without a publisher key): it can no longer be used".into());
     }
     if trust.trusts(&e.publisher) {
         return None;
     }
     Some(format!(
-        "l'éditeur de ce moteur ({}) n'est pas (ou plus) de confiance : refais-lui confiance (Éditeurs de confiance › Ajouter une clé…) pour l'utiliser",
+        "this engine's publisher ({}) is not (or no longer) trusted: trust it again (Trusted publishers › Add a key…) to use it",
         fingerprint_short(&e.publisher)
     ))
 }
@@ -510,7 +511,7 @@ impl Store {
 
     fn save(&self, st: &State) -> Result<(), HostError> {
         let bytes = serde_json::to_vec_pretty(st)
-            .map_err(|e| HostError::Io(format!("sérialisation de l'historique : {e}")))?;
+            .map_err(|e| HostError::Io(format!("serializing the history: {e}")))?;
         write_atomic(&self.root.join(STATE_FILE), &bytes).map_err(|e| HostError::Io(e.to_string()))
     }
 
@@ -540,7 +541,7 @@ impl Store {
         }
         if self.docs().join(RUNNING_MARKER).exists() {
             return Err(HostError::Busy(
-                "un build ou une partie est en cours (ou le verdict du run précédent n'a pas été lu) : attends sa fin, puis réessaie".into(),
+                "a build or a game is running (or the previous run's verdict has not been read): wait for it to end, then try again".into(),
             ));
         }
         Ok(())
@@ -550,8 +551,8 @@ impl Store {
         let p = self.host_path(&e.sha);
         match fs::metadata(&p) {
             Ok(m) if m.is_file() && m.len() == e.size => Ok(()),
-            Ok(_) => Err("le fichier du moteur ne fait plus la taille enregistrée".into()),
-            Err(_) => Err("le fichier du moteur a disparu".into()),
+            Ok(_) => Err("the engine file no longer has its recorded size".into()),
+            Err(_) => Err("the engine file is gone".into()),
         }
     }
 
@@ -560,10 +561,10 @@ impl Store {
         match sha256_file(&self.host_path(&e.sha)) {
             Ok(h) if hex_lower(&h) == e.signed_sha256 => Ok(()),
             Ok(_) => Err(
-                "l'empreinte du fichier du moteur ne correspond plus à celle de l'installation"
+                "the engine file's fingerprint no longer matches the one from its installation"
                     .into(),
             ),
-            Err(_) => Err("le fichier du moteur est illisible".into()),
+            Err(_) => Err("the engine file cannot be read".into()),
         }
     }
 
@@ -640,8 +641,8 @@ impl Store {
         entries.push(ViewEntry {
             id: BUNDLED.into(),
             bundled: true,
-            title: "Moteur intégré à l'app".into(),
-            label: "intégré".into(),
+            title: "Engine built into the app".into(),
+            label: "built-in".into(),
             engine_base: String::new(),
             engine_series: String::new(),
             chain: app.chain.clone(),
@@ -696,15 +697,15 @@ impl Store {
         let e = &st.entries[i];
         Err(HostError::Refused(match e.status {
             Status::RolledBack => format!(
-                "ce moteur ({}) a déjà été installé puis écarté automatiquement : {}. Supprime-le de l'historique pour le réinstaller.",
+                "this engine ({}) was already installed, then removed automatically: {}. Delete it from the history to reinstall it.",
                 short(sha),
                 e.status_reason
             ),
             _ if self.active() == sha => {
-                format!("ce moteur ({}) est déjà le moteur actif", short(sha))
+                format!("this engine ({}) is already the active engine", short(sha))
             }
             _ => format!(
-                "ce moteur ({}) est déjà dans l'historique : utilise « Utiliser cette version »",
+                "this engine ({}) is already in the history: use “Use this version”",
                 short(sha)
             ),
         }))
@@ -780,7 +781,7 @@ impl Store {
         } = verified;
         if !r.trust.trusts(&fp) {
             return Err(HostError::Untrusted(format!(
-                "éditeur inconnu ({}) : il faut d'abord lui faire confiance (« Faire confiance à cet éditeur ? »). Rien n'a été écrit.",
+                "unknown publisher ({}): it has to be trusted first (“Trust this publisher?”). Nothing was written.",
                 fingerprint_short(&fp)
             )));
         }
@@ -792,7 +793,7 @@ impl Store {
         self.refuse_known(&st, &sha)?;
 
         // 2. stage, sign, verify the signed copy
-        fs::create_dir_all(&self.root).map_err(|e| io("création de Documents/engine", e))?;
+        fs::create_dir_all(&self.root).map_err(|e| io("creating Documents/engine", e))?;
         let stage = self
             .staging()
             .join(format!("{}.{}", short(&sha), std::process::id()));
@@ -817,7 +818,7 @@ impl Store {
             Ok(b) => b,
             Err(e) => {
                 cleanup(&stage);
-                return Err(io("relecture de la dylib signée", e));
+                return Err(io("rereading the signed dylib", e));
             }
         };
         match macho::inspect(&signed) {
@@ -826,11 +827,14 @@ impl Store {
                     && m.abi.symbols.iter().all(|s| img.exports.contains(s)) => {}
             Ok(_) => {
                 cleanup(&stage);
-                return Err(HostError::Refused("la dylib signée n'exporte plus ce que le pack annonçait : signature abandonnée".into()));
+                return Err(HostError::Refused(
+                    "the signed dylib no longer exports what the pack declared: signing abandoned"
+                        .into(),
+                ));
             }
             Err(e) => {
                 cleanup(&stage);
-                return Err(HostError::Image(format!("après signature : {e}")));
+                return Err(HostError::Image(format!("after signing: {e}")));
             }
         }
         let signed_size = signed.len() as u64;
@@ -861,7 +865,7 @@ impl Store {
             .and_then(|_| fs::rename(&stage, &dest))
         {
             cleanup(&stage);
-            return Err(io("mise en place de l'emplacement", e));
+            return Err(io("setting up the slot", e));
         }
         let _ = fs::remove_dir(self.staging());
 
@@ -894,7 +898,7 @@ impl Store {
         st.event(
             r.now,
             format!(
-                "moteur {} installé (« {} », chaîne {}, éditeur {} « {} »), signé : {mode}{}",
+                "engine {} installed (“{}”, chain {}, publisher {} “{}”), signed: {mode}{}",
                 short(&sha),
                 m.title,
                 m.chain,
@@ -902,9 +906,9 @@ impl Store {
                 r.trust.find(&fp).map(|p| p.name.as_str()).unwrap_or("?"),
                 if r.activate {
                     format!(
-                        " ; actif à la place de {}",
+                        "; active in place of {}",
                         if previous == BUNDLED {
-                            "l'intégré"
+                            "the built-in one"
                         } else {
                             short(&previous)
                         }
@@ -947,7 +951,7 @@ impl Store {
         let current = self.active();
         if id == current {
             return Err(HostError::Refused(
-                "ce moteur est déjà le moteur actif".into(),
+                "this engine is already the active engine".into(),
             ));
         }
         if id == BUNDLED {
@@ -955,16 +959,16 @@ impl Store {
             st.event(
                 now,
                 format!(
-                    "retour au moteur intégré (choix de l'utilisateur), à la place de {}",
+                    "back to the built-in engine (user's choice), in place of {}",
                     short(&current)
                 ),
             );
             self.save(&st)?;
-            return Ok("moteur intégré".into());
+            return Ok("built-in engine".into());
         }
-        let i = st.find(id).ok_or_else(|| {
-            HostError::Refused(format!("aucun moteur {} dans l'historique", short(id)))
-        })?;
+        let i = st
+            .find(id)
+            .ok_or_else(|| HostError::Refused(format!("no engine {} in the history", short(id))))?;
         let e = st.entries[i].clone();
         if let Some(why) = distrust_reason(&e, trust) {
             return Err(HostError::Untrusted(why));
@@ -982,10 +986,10 @@ impl Store {
         st.event(
             now,
             format!(
-                "moteur {} activé (choix de l'utilisateur), à la place de {}",
+                "engine {} activated (user's choice), in place of {}",
                 short(id),
                 if current == BUNDLED {
-                    "l'intégré"
+                    "the built-in one"
                 } else {
                     short(&current)
                 }
@@ -1001,7 +1005,7 @@ impl Store {
         let mut st = self.load();
         let i = st.find(id).ok_or_else(|| {
             HostError::Refused(
-                "seul un moteur installé peut être épinglé (l'intégré ne part jamais)".into(),
+                "only an installed engine can be pinned (the built-in one never goes away)".into(),
             )
         })?;
         if st.entries[i].pinned != on {
@@ -1009,12 +1013,12 @@ impl Store {
             st.event(
                 now,
                 format!(
-                    "moteur {} {}",
+                    "engine {} {}",
                     short(id),
                     if on {
-                        "épinglé : jamais supprimé automatiquement"
+                        "pinned: never deleted automatically"
                     } else {
-                        "désépinglé"
+                        "unpinned"
                     }
                 ),
             );
@@ -1031,24 +1035,24 @@ impl Store {
         let mut st = self.load();
         if id == BUNDLED {
             return Err(HostError::Refused(
-                "le moteur intégré ne se supprime pas : c'est le repli permanent".into(),
+                "the built-in engine cannot be deleted: it is the permanent fallback".into(),
             ));
         }
         if id == self.active() {
             return Err(HostError::Refused(
-                "le moteur actif ne se supprime pas : passe d'abord sur un autre".into(),
+                "the active engine cannot be deleted: switch to another one first".into(),
             ));
         }
-        let i = st.find(id).ok_or_else(|| {
-            HostError::Refused(format!("aucun moteur {} dans l'historique", short(id)))
-        })?;
+        let i = st
+            .find(id)
+            .ok_or_else(|| HostError::Refused(format!("no engine {} in the history", short(id))))?;
         let freed = st.entries[i].size;
         let e = st.entries.remove(i);
         self.remove_slot(&e.sha);
         st.event(
             now,
             format!(
-                "moteur {} supprimé ({} Mo libérés)",
+                "engine {} deleted ({} MB freed)",
                 short(&e.sha),
                 freed / 1_000_000
             ),
@@ -1065,11 +1069,7 @@ impl Store {
         st.max_kept = n;
         st.event(
             now,
-            format!(
-                "historique : {n} moteur{} gardé{}",
-                if n > 1 { "s" } else { "" },
-                if n > 1 { "s" } else { "" }
-            ),
+            format!("history: {n} engine{} kept", if n > 1 { "s" } else { "" }),
         );
         if !st.entries.iter().any(|e| e.status == Status::Pending) {
             let active = self.active();
@@ -1094,7 +1094,7 @@ impl Store {
             st.event(
                 now,
                 format!(
-                    "moteur {} retiré de l'historique (au-delà de {} gardés)",
+                    "engine {} removed from the history (beyond the {} kept)",
                     short(&e.sha),
                     st.max_kept
                 ),
@@ -1120,7 +1120,7 @@ impl Store {
             return Resolved {
                 path: None,
                 sha: None,
-                label: "moteur intégré".into(),
+                label: "built-in engine".into(),
                 fell_back: None,
             };
         }
@@ -1128,7 +1128,7 @@ impl Store {
         let verdict: Result<(), (&'static str, String)> = match st.find(&active) {
             None => Err((
                 "corrupt",
-                "le pointeur du moteur actif ne correspond à aucune entrée de l'historique".into(),
+                "the active engine pointer matches no entry in the history".into(),
             )),
             Some(i) => {
                 let e = &st.entries[i];
@@ -1203,7 +1203,7 @@ impl Store {
                     _ => Resolved {
                         path: None,
                         sha: None,
-                        label: "moteur intégré".into(),
+                        label: "built-in engine".into(),
                         fell_back: Some(rb),
                     },
                 }
@@ -1246,7 +1246,7 @@ impl Store {
             st.event(
                 now,
                 format!(
-                    "impossible d'écrire le pointeur actif ({err}) : repli en mémoire vers le moteur intégré"
+                    "could not write the active pointer ({err}): falling back in memory to the built-in engine"
                 ),
             );
             target = BUNDLED.to_string();
@@ -1262,12 +1262,12 @@ impl Store {
         st.event(
             now,
             format!(
-                "retour arrière automatique : {} → {} ({reason})",
+                "automatic rollback: {} → {} ({reason})",
                 short(from),
                 if target == BUNDLED {
-                    "moteur intégré".to_string()
+                    "built-in engine".to_string()
                 } else {
-                    format!("moteur confirmé {}", short(&target))
+                    format!("confirmed engine {}", short(&target))
                 }
             ),
         );
@@ -1314,7 +1314,7 @@ impl Store {
         };
         if host == BUNDLED || host.is_empty() || outcome == Outcome::Inconclusive {
             return Reconciled {
-                note: "démarrage précédent non concluant ou avec le moteur intégré : rien à juger"
+                note: "previous start inconclusive or with the built-in engine: nothing to judge"
                     .into(),
                 ..Default::default()
             };
@@ -1323,7 +1323,7 @@ impl Store {
         let Some(i) = st.find(&host) else {
             return Reconciled {
                 note: format!(
-                    "le moteur {} du démarrage précédent n'est plus dans l'historique",
+                    "engine {} from the previous start is no longer in the history",
                     short(&host)
                 ),
                 ..Default::default()
@@ -1338,10 +1338,7 @@ impl Store {
                     st.entries[i].confirmed_at = now;
                     st.event(
                         now,
-                        format!(
-                            "moteur {} confirmé : une partie s'est terminée normalement",
-                            short(&host)
-                        ),
+                        format!("engine {} confirmed: a game ended normally", short(&host)),
                     );
                     out.confirmed = Some(host.clone());
                     let active = self.active();
@@ -1354,17 +1351,16 @@ impl Store {
                 st.event(
                     now,
                     format!(
-                        "moteur {} : fin anormale ({n} d'affilée, verdict {prev_code})",
+                        "engine {}: abnormal end ({n} in a row, verdict {prev_code})",
                         short(&host)
                     ),
                 );
                 if st.entries[i].status == Status::Pending && n >= 2 && self.active() == host {
                     let reason = if w >= 2 {
-                        "le moteur n'a pas pu démarrer (chargement ou point d'entrée refusé)"
-                            .to_string()
+                        "the engine could not start (loading or entry point refused)".to_string()
                     } else {
                         format!(
-                            "{n} fins anormales d'affilée sans qu'aucune partie ne se termine normalement (verdict {prev_code})"
+                            "{n} abnormal ends in a row with no game ending normally (verdict {prev_code})"
                         )
                     };
                     let rb =
@@ -1484,7 +1480,7 @@ mod tests {
             e.disabled_reason
                 .as_deref()
                 .unwrap_or("")
-                .contains("éditeur"),
+                .contains("publisher"),
             "{:?}",
             e.disabled_reason
         );

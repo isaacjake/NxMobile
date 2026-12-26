@@ -213,9 +213,7 @@ impl Error {
         Error::UnsupportedSparseNca {
             generation,
             title: title.into(),
-            why: "décodage sparse seul refusé (mesuré : les plages is_zero d'une base sont \
-                  fournies par sa mise à jour — utiliser extract-with-update) : \
-                  Options::allow_unproven_sparse, ou HC_VFS_ALLOW_UNPROVEN_SPARSE=1, pour forcer"
+            why: "sparse decoding alone refused (measured: the is_zero ranges of a base are provided by its update — use extract-with-update): Options::allow_unproven_sparse, or HC_VFS_ALLOW_UNPROVEN_SPARSE=1, to force it"
                 .into(),
         }
     }
@@ -232,21 +230,20 @@ impl fmt::Display for Error {
                 if title.is_empty() {
                     write!(
                         f,
-                        "NCA sparse non prise en charge (génération {generation}) : {why}"
+                        "sparse NCA not supported (generation {generation}): {why}"
                     )
                 } else {
                     write!(
                         f,
-                        "NCA sparse non prise en charge : {title}, section de génération \
-                         {generation} : {why}"
+                        "sparse NCA not supported: {title}, section of generation {generation}: {why}"
                     )
                 }
             }
-            Error::NoSparseLayer => write!(f, "sparse: SparseInfo vide (generation 0)"),
-            Error::NoMapping(at) => write!(f, "sparse: aucune entrée pour l'offset 0x{at:x}"),
+            Error::NoSparseLayer => write!(f, "sparse: empty SparseInfo (generation 0)"),
+            Error::NoMapping(at) => write!(f, "sparse: no entry for offset 0x{at:x}"),
             Error::OutOfRange { offset, len, end } => write!(
                 f,
-                "sparse: lecture de 0x{offset:x}+0x{len:x} hors de l'image (0x{end:x})"
+                "sparse: read of 0x{offset:x}+0x{len:x} outside the image (0x{end:x})"
             ),
             Error::StorageOutOfRange {
                 offset,
@@ -254,13 +251,12 @@ impl fmt::Display for Error {
                 storage,
             } => write!(
                 f,
-                "sparse: 0x{offset:x}+0x{len:x} hors du stockage de la section (0x{storage:x})"
+                "sparse: 0x{offset:x}+0x{len:x} outside the section's storage (0x{storage:x})"
             ),
-            Error::LengthPastMap { len, end } => write!(
-                f,
-                "sparse: longueur 0x{len:x} au-delà de la table (0x{end:x})"
-            ),
-            Error::Io(e) => write!(f, "sparse: lecture: {e}"),
+            Error::LengthPastMap { len, end } => {
+                write!(f, "sparse: length 0x{len:x} past the table (0x{end:x})")
+            }
+            Error::Io(e) => write!(f, "sparse: reading: {e}"),
         }
     }
 }
@@ -368,7 +364,7 @@ impl SparseMap {
     pub fn parse(header: &BucketTreeHeader, table: &[u8]) -> Result<SparseMap, Error> {
         if header.entry_count == 0 {
             return Err(Error::unsupported(
-                "table BKTR à 0 entrée : une section entièrement zéro n'a pas de table",
+                "BKTR table with 0 entries: a section that is entirely zero has no table",
             ));
         }
         let (nodes, end) = ctr_ex::walk_nodes(header, table, ENTRIES_PER_NODE)?;
@@ -387,7 +383,7 @@ impl SparseMap {
                     1 => true,
                     word => {
                         return Err(Error::unsupported(format!(
-                            "entrée {} : is_zero = {word} (0 = stockée, 1 = zéros)",
+                            "entry {}: is_zero = {word} (0 = stored, 1 = zeros)",
                             entries.len()
                         )));
                     }
@@ -398,7 +394,7 @@ impl SparseMap {
                     .is_none_or(|previous| virtual_offset > previous.virtual_offset);
                 if !ordered || virtual_offset >= end {
                     return Err(Error::unsupported(format!(
-                        "entrée {} non croissante ou au-delà de la fin 0x{end:x} (0x{virtual_offset:x})",
+                        "entry {} not increasing or past the end 0x{end:x} (0x{virtual_offset:x})",
                         entries.len()
                     )));
                 }
@@ -411,7 +407,7 @@ impl SparseMap {
         }
         if entries.len() != header.entry_count as usize {
             return Err(Error::unsupported(format!(
-                "{} entrées lues, {} annoncées",
+                "{} entries read, {} declared",
                 entries.len(),
                 header.entry_count
             )));
@@ -428,7 +424,7 @@ impl SparseMap {
                 .is_none()
             {
                 return Err(Error::unsupported(format!(
-                    "entrée {i} : offset physique 0x{:x} qui déborde",
+                    "entry {i}: physical offset 0x{:x} that overflows",
                     entry.physical_offset
                 )));
             }
@@ -481,12 +477,12 @@ impl SparseMap {
         let size = info.table.size as usize;
         if size == 0 {
             return Err(Error::unsupported(
-                "table annoncée avec des entrées mais de taille 0",
+                "table declared with entries but of size 0",
             ));
         }
         if raw_table.len() < size {
             return Err(Error::unsupported(format!(
-                "table de {size} octets, {} lus",
+                "table of {size} bytes, {} read",
                 raw_table.len()
             )));
         }
@@ -1149,7 +1145,7 @@ mod tests {
         assert_eq!(map.physical_offset(0x7FFF), None);
         assert_eq!(map.physical_offset(0x8000), Some(0x5000));
         assert_eq!(map.physical_offset(0xBFFF), Some(0x5000 + 0x3FFF));
-        assert_eq!(map.physical_offset(0xC000), None, "au-delà de la table");
+        assert_eq!(map.physical_offset(0xC000), None, "past the table");
 
         assert_eq!(map.is_zero(0x3FFF), Some(false));
         assert_eq!(map.is_zero(0x4000), Some(true));
@@ -1443,7 +1439,7 @@ mod tests {
         for needle in [
             "prog.nca",
             "0100DFA027504000",
-            "génération 7",
+            "generation 7",
             "allow_unproven_sparse",
             "HC_VFS_ALLOW_UNPROVEN_SPARSE=1",
         ] {

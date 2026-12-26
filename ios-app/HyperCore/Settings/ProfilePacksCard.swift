@@ -236,7 +236,7 @@ enum ProfilePacks {
         try? FileManager.default.removeItem(at: local)
         guard r.0 == 0 else { return (false, r.1) }
         let n = (try? decoder().decode(InstalledPack.self, from: Data(r.1.utf8)))?.profiles.count ?? 0
-        RunJournal.app("packs de profils : installé (\(n) profil(s))")
+        RunJournal.app("profile packs: installed (\(n) profile(s))")
         return (true, n == 1 ? String(localized: "Pack installé : 1 profil. Le prochain build d'un de ces jeux le lit.") : String(localized: "Pack installé : \(n) profils. Le prochain build d'un de ces jeux le lit."))
     }
 }

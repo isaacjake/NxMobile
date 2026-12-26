@@ -56,13 +56,13 @@ enum GameLayerRegistry {
     /// final pass is the only writer of the drawable — which is why the fallback is A1, not "no
     /// MetalFX".
     static func directSurfaceIssue(_ candidate: CAMetalLayer? = nil) -> String? {
-        guard let layer = candidate ?? Self.layer else { return "aucune couche Metal enregistrée" }
+        guard let layer = candidate ?? Self.layer else { return "no Metal layer registered" }
         let scale = layer.contentsScale > 0 ? layer.contentsScale : 1
         let want = CGSize(width: (layer.bounds.width * scale).rounded(),
                           height: (layer.bounds.height * scale).rounded())
         let got = layer.drawableSize
         if abs(got.width - want.width) > 1 || abs(got.height - want.height) > 1 {
-            return "drawable \(Int(got.width))×\(Int(got.height)) ≠ vue \(Int(want.width))×\(Int(want.height)) : crop décalé"
+            return "drawable \(Int(got.width))×\(Int(got.height)) ≠ view \(Int(want.width))×\(Int(want.height)): crop shifted"
         }
         return nil
     }
@@ -102,11 +102,11 @@ enum GameLayerRegistry {
         let want = p.framebufferOnly
         if layer.framebufferOnly != want {
             layer.framebufferOnly = want
-            NSLog("[metalfx] couche framebufferOnly = %@ (mode %@)", want ? "OUI" : "NON", p.mode.label)
+            NSLog("[metalfx] layer framebufferOnly = %@ (mode %@)", want ? "OUI" : "NON", p.mode.label)
         }
         if downgrade != lastDowngrade {
             lastDowngrade = downgrade
-            if !downgrade.isEmpty { NSLog("[metalfx] A2 refusé : %@ → A1", downgrade) }
+            if !downgrade.isEmpty { NSLog("[metalfx] A2 refused: %@ → A1", downgrade) }
         }
     }
 
@@ -123,7 +123,7 @@ enum GameLayerRegistry {
         guard requested == .a2Direct else { return base }
         return MetalFXPlan(requested: requested, mode: base.mode, geometry: base.geometry,
                            color: base.color, drawableFormat: base.drawableFormat,
-                           reason: "aucune couche Metal : A2 non vérifiable, A1 retenu")
+                           reason: "no Metal layer: A2 cannot be checked, A1 kept")
     }
 
     /// Waits until a laid-out layer exists, then hands it to both halves of the host (the pipeline's
@@ -146,8 +146,8 @@ enum GameLayerRegistry {
         // computes, and the layer property the mode implies (A1 keeps the cheaper YES).
         let g = p.geometry
         NSLog("[metalfx] run %@ : mode %@ · drawable %d×%d · image %d×%d+%d+%d · mfxOutTex %d×%d "
-              + "· bandes %d/%d/%d/%d · framebufferOnly = %@",
-              p.mode == .off ? "sans MetalFX" : "MetalFX", p.mode.label,
+              + "· bars %d/%d/%d/%d · framebufferOnly = %@",
+              p.mode == .off ? "without MetalFX" : "MetalFX", p.mode.label,
               g.drawableW, g.drawableH, g.width, g.height, g.x, g.y, g.width, g.height,
               g.barsLeft, g.barsRight, g.barsTop, g.barsBottom, layer.framebufferOnly ? "OUI" : "NON")
         NSLog("[metalfx] %@", p.reason)

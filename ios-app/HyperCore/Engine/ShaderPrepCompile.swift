@@ -40,7 +40,7 @@ enum ShaderPrepCompile {
 
     /// Compiles `source` (UTF-8 Metal source) and lets the library go: the cache keeps the work, this process keeps nothing. `ms`: how long it took (a hit is a few ms, a miss hundreds).
     static func compile(name: String = "shader", source: Data, sizeLevel: Bool) -> (ms: Double, error: String?) {
-        guard let text = String(data: source, encoding: .utf8) else { return (0, "la source n'est pas de l'UTF-8") }
+        guard let text = String(data: source, encoding: .utf8) else { return (0, "the source is not UTF-8") }
         guard let dev = device else { return (0, "pas de GPU Metal") }
         return autoreleasepool {
             let opts = options(for: text, sizeLevel: sizeLevel)

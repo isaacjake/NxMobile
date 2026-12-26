@@ -77,7 +77,7 @@ unsafe fn contract(app: *const HostApp) -> Option<AppContract> {
 /// the app). A build in this process is the app's `ChainRunner.running`, which also disables the buttons. The run marker file (`gameapp.running`) is checked by the store itself.
 fn busy() -> Option<&'static str> {
     if ibuilder_pipeline::sys::boot::game_in_process() {
-        Some("une partie est en cours dans cette app : quitte-la d'abord")
+        Some("a game is running in this app: quit it first")
     } else {
         None
     }
@@ -91,12 +91,12 @@ struct CSigner {
 
 fn sign_refusal(rc: c_int, err: &str) -> String {
     match rc {
-        10 => "ce bundle n'a pas de profil embarqué (embedded.mobileprovision) : le moteur ne peut pas être signé ici".into(),
-        11 => "le profil embarqué est illisible : le moteur ne peut pas être signé".into(),
-        12 => "aucun certificat dans le Keychain de cette app : importe ton .p12 (Réglages › Avancé › Certificat). Sans lui un moteur ne peut pas être signé, donc pas installé (iOS refuse de charger un binaire non signé)".into(),
-        13 => "l'élément du Keychain ne contient pas de .p12 : réimporte le certificat (Réglages › Avancé › Certificat)".into(),
-        14 => "la phrase du .p12 dépasse 511 octets : réimporte le certificat avec une phrase plus courte".into(),
-        _ => format!("le signeur a refusé le moteur (code {rc}){}", if err.is_empty() { String::new() } else { format!(" : {err}") }),
+        10 => "this bundle has no embedded profile (embedded.mobileprovision): the engine cannot be signed here".into(),
+        11 => "the embedded profile cannot be read: the engine cannot be signed".into(),
+        12 => "no certificate in this app's Keychain: import your .p12 (Settings › Advanced › Certificate). Without it an engine cannot be signed, so it cannot be installed (iOS refuses to load an unsigned binary)".into(),
+        13 => "the Keychain item contains no .p12: import the certificate again (Settings › Advanced › Certificate)".into(),
+        14 => "the .p12 passphrase is over 511 bytes: import the certificate again with a shorter passphrase".into(),
+        _ => format!("the signer refused the engine (code {rc}){}", if err.is_empty() { String::new() } else { format!(" : {err}") }),
     }
 }
 
@@ -200,13 +200,13 @@ pub fn install_with_trust(
         busy: busy_reason,
     })?;
     Ok(format!(
-        "moteur {} installé{} : « {} », signé ({}). {}",
+        "engine {} installed{}: “{}”, signed ({}). {}",
         &r.sha[..8],
-        if r.activated { " et actif" } else { "" },
+        if r.activated { " and active" } else { "" },
         r.title,
         r.sign_mode,
         if r.activated {
-            "Il est à l'essai jusqu'à ce qu'une partie se termine normalement ; les jeux construits sont à réassembler (pas à retraduire)."
+            "It is on trial until a game ends normally; built games need to be reassembled (not translated again)."
         } else {
             ""
         }
@@ -416,7 +416,7 @@ pub unsafe extern "C" fn ibuilder_host_activate(
         // SAFETY: the contract above.
         let t = unsafe { trusted(trusted_json) };
         answer(
-            Store::new(Path::new(&d)).activate(&i, &c, &t, now(), busy()).map(|t| format!("moteur actif : {t}. Les jeux construits avec un autre moteur sont à réassembler.")),
+            Store::new(Path::new(&d)).activate(&i, &c, &t, now(), busy()).map(|t| format!("active engine: {t}. Games built with another engine need to be reassembled.")),
             buf,
             cap,
         )
@@ -467,7 +467,7 @@ pub unsafe extern "C" fn ibuilder_host_delete(
         answer(
             Store::new(Path::new(&d))
                 .delete(&i, now(), busy())
-                .map(|n| format!("{} Mo libérés", n / 1_000_000)),
+                .map(|n| format!("{} MB freed", n / 1_000_000)),
             buf,
             cap,
         )
@@ -519,9 +519,9 @@ pub unsafe extern "C" fn ibuilder_host_reconcile(
         let r = Store::new(Path::new(&d)).reconcile(previous_code, &c, &t, now());
         if let Some(rb) = r.rollback {
             let to = if rb.to == hc_ota::host::BUNDLED {
-                "le moteur intégré".to_string()
+                "the built-in engine".to_string()
             } else {
-                format!("le moteur confirmé {}", short_id(&rb.to))
+                format!("the confirmed engine {}", short_id(&rb.to))
             };
             // SAFETY: the buffer contract above.
             unsafe {
@@ -529,7 +529,7 @@ pub unsafe extern "C" fn ibuilder_host_reconcile(
                     buf,
                     cap,
                     &format!(
-                        "Le moteur {} a été écarté automatiquement : {}. Retour à {to}.",
+                        "Engine {} was removed automatically: {}. Back to {to}.",
                         short_id(&rb.from),
                         rb.reason
                     ),
@@ -539,13 +539,7 @@ pub unsafe extern "C" fn ibuilder_host_reconcile(
         }
         if let Some(s) = r.confirmed {
             // SAFETY: the buffer contract above.
-            unsafe {
-                fill(
-                    buf,
-                    cap,
-                    &format!("Le moteur {} est confirmé.", short_id(&s)),
-                )
-            };
+            unsafe { fill(buf, cap, &format!("Engine {} is confirmed.", short_id(&s))) };
             return 2;
         }
         // SAFETY: the buffer contract above.
@@ -631,7 +625,7 @@ pub unsafe extern "C" fn ibuilder_host_trust_remove(
                 Ok(t.to_json())
             } else {
                 Err(HostError::Refused(
-                    "cet éditeur n'est pas dans la liste".into(),
+                    "this publisher is not in the list".into(),
                 ))
             },
             buf,
@@ -660,14 +654,14 @@ pub unsafe extern "C" fn ibuilder_host_surface(
         let bytes = match std::fs::read(&p) {
             Ok(b) => b,
             Err(e) => {
-                set_error(format!("moteur illisible ({p}) : {e}"));
+                set_error(format!("unreadable engine ({p}): {e}"));
                 return E_HOST;
             }
         };
         let img = match hc_ota::host::inspect(&bytes) {
             Ok(i) => i,
             Err(e) => {
-                set_error(format!("moteur non reconnu ({p}) : {e}"));
+                set_error(format!("unrecognized engine ({p}): {e}"));
                 return E_HOST;
             }
         };
@@ -689,7 +683,7 @@ mod tests {
         assert_eq!(short_id("aaaaaaaé"), "aaaaaaaé");
         assert_eq!(short_id("0123456789abcdef"), "01234567");
         assert_eq!(short_id("abcdef"), "abcdef");
-        let msg = format!("Retour à {}", short_id("aaaaaaaééééééé"));
-        assert!(msg.starts_with("Retour à aaaaaaaé"), "{msg}");
+        let msg = format!("Back to {}", short_id("aaaaaaaééééééé"));
+        assert!(msg.starts_with("Back to aaaaaaaé"), "{msg}");
     }
 }

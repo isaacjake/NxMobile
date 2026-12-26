@@ -785,7 +785,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
         Err(_) => None,
     };
     let Some(pack) = pack else {
-        p.nothing = Some("aucun paquet de shaders pour ce jeu : construis-le d'abord".into());
+        p.nothing = Some("no shader package for this game: build it first".into());
         return Err(Box::new(p));
     };
     p.pack = pack.clone();
@@ -794,7 +794,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
     // for its `prepare.tsv`, and the library lists that folder as a game to build, under its id (Ocarina of Time, 2026-12-07: « Prêts à construire : 0400486024DEC000 »).
     if !game.is_dir() {
         p.nothing = Some(format!(
-            "ce jeu n'est plus dans la bibliothèque (pas de dossier games/{tid_up}) : rien à préparer"
+            "this game is no longer in the library (no games/{tid_up} folder): nothing to prepare"
         ));
         return Err(Box::new(p));
     }
@@ -830,9 +830,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
                 }
             }
             None => {
-                p.nothing = Some(
-                    "la bibliothèque de shaders de ce jeu est illisible : reconstruis-le".into(),
-                );
+                p.nothing = Some("this game's shader library cannot be read: rebuild it".into());
                 return Err(Box::new(p));
             }
         }
@@ -862,7 +860,7 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
     }
     if !have_image && !folder.is_dir() {
         p.nothing = Some(format!(
-            "ce paquet n'a pas de bibliothèque pour la chaîne {chain} : reconstruis le jeu avec cette version de l'app"
+            "this package has no library for chain {chain}: rebuild the game with this version of the app"
         ));
         return Err(Box::new(p));
     }
@@ -892,9 +890,9 @@ fn load(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Result<Load
         p.in_pack = air_count;
         p.air_count = air_count;
         p.nothing = Some(if air_count > 0 {
-            "rien à compiler : ce paquet est déjà en .metallib, pas de sources Metal".into()
+            "nothing to compile: this package is already .metallib, no Metal sources".into()
         } else {
-            "rien à compiler : pas de sources Metal".into()
+            "nothing to compile: no Metal sources".into()
         });
         return Err(Box::new(p));
     }
@@ -1085,7 +1083,7 @@ pub fn boot_head(docs: &Path, shaders_root: &Path, tid: &str, chain: &str) -> Bo
 /// Compiles one library's source for Metal's cache. `Ok(ms)`: how long the compile took (a hit is a few ms); `Err`: the reason it did not compile.
 pub trait Compiler: Send + Sync {
     fn compile(&self, name: &str, text: &[u8], flags: u32) -> Result<f64, String>;
-    /// Who compiles, for the log ("l'app" or "le moteur").
+    /// Who compiles, for the log ("the app" or "le moteur").
     fn label(&self) -> String;
 }
 
@@ -1461,7 +1459,7 @@ pub fn start(cfg: Config, mut plan: Plan, compiler: Arc<dyn Compiler>) -> Arc<Jo
     match t {
         Ok(h) => job.threads.lock().unwrap().push(h),
         Err(e) => {
-            sh.set_message(format!("le fil de la préparation n'a pas démarré : {e}"));
+            sh.set_message(format!("the preparation thread did not start: {e}"));
             sh.finish(RunState::Failed);
         }
     }
@@ -1577,25 +1575,30 @@ fn run(job: Arc<Job>, workers: usize) {
     let sh = job.sh.clone();
     let total = sh.plan.items.len();
     let who = sh.compiler.label();
-    sh.say(format!("préparation des shaders de {} : {} bibliothèque(s) à voir (compilées par {who}, au plus {} de sources, {workers} tâche(s) au plus)", sh.plan.title, total, if sh.cfg.cap_mib > 0 { format!("{} Mio", sh.cfg.cap_mib) } else { "tout".to_string() }));
+    sh.say(format!("preparing the shaders of {}: {} libraries to check (compiled by {who}, at most {} of sources, {workers} task(s) at most)", sh.plan.title, total, if sh.cfg.cap_mib > 0 { format!("{} MiB", sh.cfg.cap_mib) } else { "all".to_string() }));
     sh.say(match sh.cut {
-        Cut::None => "ordre : les moins utiles d'abord, le début du jeu en dernier (les plus récentes du cache de Metal sont celles qui y restent)".to_string(),
-        Cut::Count => format!("ordre : les moins utiles d'abord, le début du jeu en dernier ; la liste est coupée à {} bibliothèques (les plus utiles sont gardées)", sh.cfg.cap),
-        Cut::Bytes => format!("ordre : les moins utiles d'abord, le début du jeu en dernier ; la liste est coupée à {} Mio de sources (les plus utiles sont gardées)", sh.cfg.cap_mib),
+        Cut::None => "order: least useful first, the game's opening last (the newest in Metal's cache are the ones that stay there)".to_string(),
+        Cut::Count => format!("order: least useful first, the game's opening last; the list is cut to {} libraries (the most useful are kept)", sh.cfg.cap),
+        Cut::Bytes => format!("order: least useful first, the game's opening last; the list is cut to {} MiB of sources (the most useful are kept)", sh.cfg.cap_mib),
     });
     if sh.start_end > 0 {
         sh.say(format!(
-            "début du jeu : {} bibliothèque(s) en fin de liste, à partir de la {}e",
+            "game opening: {} libraries at the end of the list, from number {}",
             sh.start_end - sh.start_begin,
             sh.start_begin + 1
         ));
     }
     if sh.plan.huge_skipped > 0 {
-        sh.say(format!("{} très gros shaders jamais demandés par le jeu laissés de côté ({} Mio, plus de {} Mio chacun)", sh.plan.huge_skipped, sh.plan.huge_skipped_bytes >> 20, HUGE_LIBRARY_BYTES >> 20));
+        sh.say(format!(
+            "{} very large shaders never requested by the game left out ({} MiB, over {} MiB each)",
+            sh.plan.huge_skipped,
+            sh.plan.huge_skipped_bytes >> 20,
+            HUGE_LIBRARY_BYTES >> 20
+        ));
     }
     for (name, size) in &sh.plan.huge_named {
         sh.say(format!(
-            "très grosse bibliothèque nommée par le jeu, gardée : {name} ({:.1} Mio)",
+            "very large library named by the game, kept: {name} ({:.1} MiB)",
             *size as f64 / (1 << 20) as f64
         ));
     }
@@ -1604,7 +1607,7 @@ fn run(job: Arc<Job>, workers: usize) {
     if let Ok(text) = fs::read_to_string(&sh.state_path) {
         rows = parse_state(&text, &sh.header);
         if rows.is_empty() && !text.is_empty() {
-            sh.say("l'état d'une préparation précédente est d'une autre version de l'app, du système ou du moteur : on repart de zéro".into());
+            sh.say("the state of an earlier preparation is from another version of the app, the system or the engine: starting over".into());
         }
     }
     let _ = fs::create_dir_all(sh.state_path.parent().unwrap_or(Path::new(".")));
@@ -1644,10 +1647,14 @@ fn run(job: Arc<Job>, workers: usize) {
         }
         if probe_says_cached(&probe, &rec) {
             if n > 0 {
-                sh.say(format!("{} bibliothèque(s) déjà préparées : le cache de Metal les a encore ({} contrôlées)", rows.len(), probe.len()));
+                sh.say(format!(
+                    "{} libraries already prepared: Metal's cache still has them ({} checked)",
+                    rows.len(),
+                    probe.len()
+                ));
             }
         } else {
-            sh.say("le cache de Metal ne contient plus ce qui avait été préparé (le système l'a vidé ?) : on recommence".into());
+            sh.say("Metal's cache no longer contains what was prepared (did the system empty it?): starting again".into());
             rows.clear();
         }
     }
@@ -1663,7 +1670,7 @@ fn run(job: Arc<Job>, workers: usize) {
         sh.resumed.store(resumed, Ordering::Relaxed);
         sh.done.store(resumed, Ordering::Relaxed);
         sh.say(format!(
-            "reprise : {resumed} bibliothèque(s) déjà préparées sur {total}"
+            "resuming: {resumed} libraries already prepared out of {total}"
         ));
     }
     if rows.is_empty() {
@@ -1682,9 +1689,9 @@ fn run(job: Arc<Job>, workers: usize) {
         .store(has_unprepared_non_boot, Ordering::Release);
     *sh.done_rows.lock().unwrap() = rows;
     sh.set_message(if resumed > 0 {
-        format!("reprise : {resumed} sur {total} déjà préparées")
+        format!("resuming: {resumed} out of {total} already prepared")
     } else {
-        format!("{total} bibliothèque(s)")
+        format!("{total} libraries")
     });
     let mut hs = Vec::new();
     for id in 0..workers.max(1) {
@@ -1694,7 +1701,7 @@ fn run(job: Arc<Job>, workers: usize) {
             .spawn(move || worker(sh2, id));
         match b {
             Ok(h) => hs.push(h),
-            Err(e) => sh.say(format!("un fil de la préparation n'a pas démarré : {e}")),
+            Err(e) => sh.say(format!("a preparation thread did not start: {e}")),
         }
     }
     for h in hs {
@@ -1750,16 +1757,16 @@ fn run(job: Arc<Job>, workers: usize) {
     );
     let msg = match st {
         RunState::Done => format!(
-            "terminé : {c} compilée(s), {h} déjà dans le cache, {s} déjà préparée(s) ou de source partagée, {f} sans compilation en {:.0} s",
+            "finished: {c} compiled, {h} already in the cache, {s} already prepared or with a shared source, {f} without compilation in {:.0} s",
             sh.started.elapsed().as_secs_f64()
         ),
         RunState::Cancelled => format!(
-            "annulé après {} bibliothèque(s) (ce qui est fait est gardé : la prochaine préparation continue)",
+            "canceled after {} libraries (what is done is kept: the next preparation continues)",
             sh.done.load(Ordering::Relaxed)
         ),
-        _ => "arrêté : un fil de la préparation n'a pas pu continuer".into(),
+        _ => "stopped: a preparation thread could not continue".into(),
     };
-    sh.say(format!("préparation de {} : {msg}", sh.plan.title));
+    sh.say(format!("preparing {}: {msg}", sh.plan.title));
     sh.set_message(msg);
     sh.finish(st);
 }
@@ -1806,7 +1813,7 @@ fn worker(sh: Arc<Shared>, id: usize) {
         let now_ms = sh.started.elapsed().as_millis() as u64;
         let until = sh.service_pause_until_ms.load(Ordering::Relaxed);
         if now_ms < until {
-            sh.set_message("le compilateur de Metal a été relancé : courte pause");
+            sh.set_message("the Metal compiler was restarted: short pause");
             nap(&sh, (until - now_ms).min(300));
             continue;
         }
@@ -1822,30 +1829,30 @@ fn worker(sh: Arc<Shared>, id: usize) {
                     && sh.cooling.load(Ordering::Relaxed)
                     && t >= 2
                 {
-                    "en pause : le téléphone est chaud, la préparation reprend quand il est revenu à tiède ou à froid"
+                    "paused: the phone is hot, preparation resumes when it is back to warm or cool"
                         .to_string()
                 } else if sh.heat_pause.load(Ordering::Relaxed) && t >= 2 {
-                    "en pause : le téléphone est chaud".to_string()
+                    "paused: the phone is hot".to_string()
                 } else {
-                    "en attente".to_string()
+                    "waiting".to_string()
                 });
             } else if id >= allowed {
                 let why = if sh.cooling.load(Ordering::Relaxed) {
-                    "le mode doux est actif"
+                    "gentle mode is active"
                 } else if sh.heat_pause.load(Ordering::Relaxed)
                     && sh.thermal.load(Ordering::Relaxed) >= 1
                 {
-                    "le téléphone est tiède"
+                    "the phone is warm"
                 } else {
-                    "la basse performance est active"
+                    "low power mode is active"
                 };
                 sh.set_message(if allowed == 1 {
-                    format!("une seule tâche : {why}")
+                    format!("a single task: {why}")
                 } else {
-                    format!("{allowed} tâches : {why}")
+                    format!("{allowed} tasks: {why}")
                 });
             } else {
-                sh.set_message("en attente : la mémoire est basse");
+                sh.set_message("waiting: memory is low");
             }
             nap(&sh, 300);
             continue;
@@ -1972,7 +1979,7 @@ fn worker(sh: Arc<Shared>, id: usize) {
                     if sh.effective() > 1 && sh.retried_xpc.lock().unwrap().insert(i) {
                         sh.retry_queue.lock().unwrap().push_back(i);
                         sh.say(format!(
-                            "le compilateur de Metal a été relancé sur {} ({} Kio) : nouvelle tentative après {} ms (mort n° {n})",
+                            "the Metal compiler was restarted on {} ({} KiB): trying again after {} ms (crash no. {n})",
                             it.name,
                             bytes.len() >> 10,
                             wait
@@ -1980,7 +1987,7 @@ fn worker(sh: Arc<Shared>, id: usize) {
                         continue;
                     }
                     sh.say(format!(
-                        "le compilateur de Metal est mort sur {} ({} Kio) : cette bibliothèque est marquée sans compilation, pause de {} ms (mort n° {n})",
+                        "the Metal compiler died on {} ({} KiB): this library is marked as not compiled, pausing {} ms (crash no. {n})",
                         it.name,
                         bytes.len() >> 10,
                         wait
@@ -1994,7 +2001,7 @@ fn worker(sh: Arc<Shared>, id: usize) {
                 map.lock().unwrap().entry(dg.clone()).or_insert(false);
                 // Marked failed for this stamp (a `-1` row: a resume does not try it again) and the run goes on to the next library.
                 if sh.failed.fetch_add(1, Ordering::Relaxed) < 3 {
-                    sh.say(format!("{} n'a pas compilé : {e}", it.name));
+                    sh.say(format!("{} did not compile: {e}", it.name));
                 }
                 sh.rows
                     .lock()
@@ -2498,7 +2505,7 @@ mod tests {
         let p = plan(&docs, &shaders, "0100aaaa00000000", "cc");
         let why = p.nothing.as_deref().unwrap_or_default();
         assert!(
-            why.contains("plus dans la bibliothèque") && why.contains("games/0100AAAA00000000"),
+            why.contains("no longer in the library") && why.contains("games/0100AAAA00000000"),
             "{why}"
         );
         assert!(p.items.is_empty());
@@ -2576,7 +2583,7 @@ mod tests {
         );
         assert_eq!((s.skipped, s.failed), (1, 1));
         assert_eq!(s.hit, 0, "every compile was cold");
-        assert!(s.message.contains("terminé"), "{}", s.message);
+        assert!(s.message.contains("finished"), "{}", s.message);
         // the state file: header, a row per library
         let text = fs::read_to_string(docs.join("games/0100AAAA00000000/prepare.tsv")).unwrap();
         assert!(text.starts_with("# prepare chain cc opt size stamp test\n"));
@@ -2605,7 +2612,7 @@ mod tests {
             "only the probe compiled"
         );
         assert!(
-            s2.log.iter().any(|l| l.contains("déjà préparées")),
+            s2.log.iter().any(|l| l.contains("already prepared")),
             "{:?}",
             s2.log
         );
@@ -2711,7 +2718,7 @@ mod tests {
             j2.snapshot()
                 .log
                 .iter()
-                .any(|l| l.contains("ne contient plus")),
+                .any(|l| l.contains("no longer contains")),
             "{:?}",
             j2.snapshot().log
         );
@@ -2725,7 +2732,7 @@ mod tests {
             j3.snapshot()
                 .log
                 .iter()
-                .any(|l| l.contains("d'une autre version")),
+                .any(|l| l.contains("from another version")),
             "{:?}",
             j3.snapshot().log
         );
@@ -2867,7 +2874,7 @@ mod tests {
         assert_eq!(j2.wait(Duration::from_secs(30)), Some(RunState::Done));
         let s2 = j2.snapshot();
         assert!(
-            !s2.log.iter().any(|l| l.contains("on repart de zéro")),
+            !s2.log.iter().any(|l| l.contains("starting over")),
             "{:?}",
             s2.log
         );
@@ -2887,7 +2894,7 @@ mod tests {
             j3.snapshot()
                 .log
                 .iter()
-                .any(|l| l.contains("d'une autre version")),
+                .any(|l| l.contains("from another version")),
             "{:?}",
             j3.snapshot().log
         );
@@ -2923,7 +2930,7 @@ mod tests {
         j2.pause(true);
         // the first reading of the card after the resume line already shows the rows, not 0
         let t0 = Instant::now();
-        while !j2.snapshot().log.iter().any(|l| l.contains("reprise :")) {
+        while !j2.snapshot().log.iter().any(|l| l.contains("resuming:")) {
             assert!(
                 t0.elapsed() < Duration::from_secs(10),
                 "{:?}",
@@ -2967,7 +2974,7 @@ mod tests {
         assert_eq!(j2.wait(Duration::from_secs(30)), Some(RunState::Done));
         let s = j2.snapshot();
         assert_eq!(s.compiled, 0, "{:?}", s.log);
-        assert!(!s.log.iter().any(|l| l.contains("ne contient plus")));
+        assert!(!s.log.iter().any(|l| l.contains("no longer contains")));
     }
 
     #[test]
@@ -2990,7 +2997,7 @@ mod tests {
         let a = j.snapshot();
         until("critical: it goes on", || j.snapshot().done > a.done);
         assert_eq!(j.snapshot().workers, 3, "critical: never fewer");
-        assert!(!j.snapshot().message.contains("chaud"));
+        assert!(!j.snapshot().message.contains("hot"));
         // switched on live: serious pauses it
         j.set_heat_pause(true);
         let b = settled(&j, &fake, "heat pause on: the run stops");
@@ -3156,7 +3163,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(400));
         assert_eq!(j.snapshot().done, a, "serious: no worker takes a library");
         assert!(
-            j.snapshot().message.contains("chaud"),
+            j.snapshot().message.contains("hot"),
             "{}",
             j.snapshot().message
         );
@@ -3569,7 +3576,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(400));
         assert_eq!(j.snapshot().done, a, "serious: the cooling run is stopped");
         assert!(
-            j.snapshot().message.contains("chaud"),
+            j.snapshot().message.contains("hot"),
             "{}",
             j.snapshot().message
         );
@@ -3823,11 +3830,11 @@ mod tests {
         assert_eq!(j.wait(Duration::from_secs(30)), Some(RunState::Done));
         let log = j.snapshot().log.join("\n");
         assert!(
-            log.contains("1 très gros shaders jamais demandés par le jeu laissés de côté"),
+            log.contains("1 very large shaders never requested by the game left out"),
             "{log}"
         );
         assert!(
-            log.contains("nommée par le jeu, gardée : 0000000000000002_b.metal (1.5 Mio)"),
+            log.contains("named by the game, kept: 0000000000000002_b.metal (1.5 MiB)"),
             "{log}"
         );
         assert!(
@@ -3978,7 +3985,7 @@ mod tests {
         assert!(
             s.log
                 .iter()
-                .any(|l| l.contains("le compilateur de Metal est mort sur 0003_b.metal")),
+                .any(|l| l.contains("the Metal compiler died on 0003_b.metal")),
             "{:?}",
             s.log
         );

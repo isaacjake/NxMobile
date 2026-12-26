@@ -150,31 +150,31 @@ impl fmt::Display for Gate {
         match self {
             Gate::ChainMismatch { host, app } => write!(
                 f,
-                "chaîne de shaders {host} ≠ {app} (celle de cette app) : ce moteur demande une mise à jour de l'app, pas un moteur seul — toutes les bibliothèques de shaders de tous les jeux seraient refusées"
+                "shader chain {host} ≠ {app} (this app's): this engine needs an app update, not an engine alone — every shader library of every game would be refused"
             ),
             Gate::ChainDisagrees { manifest, dylib } => write!(
                 f,
-                "le manifeste annonce la chaîne {manifest} mais la dylib porte {} : pack incohérent, refusé",
-                dylib.as_deref().unwrap_or("aucune")
+                "the manifest declares chain {manifest} but the dylib carries {}: inconsistent pack, refused",
+                dylib.as_deref().unwrap_or("none")
             ),
             Gate::AbiMismatch { host, app } => write!(
                 f,
-                "ABI de l'app {host} requise, cette app est en {app} : ce moteur demande une mise à jour de l'app"
+                "app ABI {host} required, this app is at {app}: this engine needs an app update"
             ),
             Gate::HyperAbiMismatch { host, app } => write!(
                 f,
-                "contrat hôte (hyper_abi) {host}, cette app parle {app} : ce moteur demande une mise à jour de l'app"
+                "host contract (hyper_abi) {host}, this app speaks {app}: this engine needs an app update"
             ),
             Gate::MissingSymbols(s) => write!(
                 f,
-                "il manque {} symbole{} que l'app résout dans le moteur : {}",
+                "{} symbol{} that the app resolves in the engine missing: {}",
                 s.len(),
                 if s.len() > 1 { "s" } else { "" },
                 list(s)
             ),
             Gate::ClaimedButNotExported(s) => write!(
                 f,
-                "le manifeste annonce {} symbole{} que la dylib n'exporte pas : {}",
+                "the manifest declares {} symbol{} that the dylib does not export: {}",
                 s.len(),
                 if s.len() > 1 { "s" } else { "" },
                 list(s)
@@ -182,24 +182,24 @@ impl fmt::Display for Gate {
             Gate::PlatformMismatch { host, app } => {
                 write!(
                     f,
-                    "moteur pour la plateforme « {host} », cette app tourne sur « {app} »"
+                    "engine for the platform “{host}”, this app runs on “{app}”"
                 )
             }
             Gate::ImagePlatform { manifest, dylib } => write!(
                 f,
-                "le manifeste annonce la plateforme « {manifest} » mais la dylib est « {} » : pack incohérent",
-                dylib.as_deref().unwrap_or("inconnue")
+                "the manifest declares the platform “{manifest}” but the dylib is “{}”: inconsistent pack",
+                dylib.as_deref().unwrap_or("unknown")
             ),
             Gate::BuildOutOfRange { build, min, max } => write!(
                 f,
-                "cette app est la version {build}, ce moteur est fait pour {}{}",
+                "this app is version {build}, this engine is made for {}{}",
                 if *min > 0 {
-                    format!("{min} et après")
+                    format!("{min} and later")
                 } else {
-                    "toute version".to_string()
+                    "any version".to_string()
                 },
                 if *max > 0 {
-                    format!(", jusqu'à {max}")
+                    format!(", up to {max}")
                 } else {
                     String::new()
                 }

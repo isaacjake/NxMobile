@@ -713,7 +713,7 @@ struct GameSheet: View {
         let advice = await Task.detached(priority: .utility) { () -> UpdateSelectionLogic.Recommendation? in
             let stamp = UpdateSelectionLogic.BuiltUpdateStamp.stampURL(gameDir: Engine.gameDir(key.id))
             let builtWithUpdate = key.built && FileManager.default.fileExists(atPath: stamp.path)
-            let metas: [PackageMeta]? = Engine.loadDirectKeys(reason: "mise à jour recommandée")
+            let metas: [PackageMeta]? = Engine.loadDirectKeys(reason: "recommended update")
                 ? (path.flatMap { Engine.readContentMetas(path: $0) } ?? external.flatMap { ExternalLibrary.withURL($0) { Engine.readContentMetas(path: $0.path) } ?? nil })
                 : nil
             let fileHasUpdate = metas.flatMap { m in m.isEmpty ? nil : m.contains { $0.kind == .patch && $0.applicationHex == key.id.uppercased() } }
@@ -1791,7 +1791,7 @@ struct GameSheet: View {
                     feedback = (String(localized: "Impossible de garder la sauvegarde actuelle : restauration annulée."), false)
                     return
                 }
-                if !Saves.setPinned(kept, true) { RunJournal.app("sync NAS : snapshot \(kept.folder) créé mais non épinglé (\(tid))") }
+                if !Saves.setPinned(kept, true) { RunJournal.app("NAS sync: snapshot \(kept.folder) created but not pinned (\(tid))") }
             }
             let outcome: (String, Bool) = await Task.detached(priority: .userInitiated) {
                 defer { try? FileManager.default.removeItem(at: tmp) }
@@ -1847,7 +1847,7 @@ struct GameSheet: View {
             let fm = FileManager.default
             let dir = fm.temporaryDirectory.appendingPathComponent("logs-\(Int(Date().timeIntervalSince1970))-card", isDirectory: true)
             try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            let dest = dir.appendingPathComponent("\(name.replacingOccurrences(of: "/", with: "-")) - fiche.txt")
+            let dest = dir.appendingPathComponent("\(name.replacingOccurrences(of: "/", with: "-")) - info.txt")
             let ok = (try? text.write(to: dest, atomically: true, encoding: .utf8)) != nil
             await MainActor.run { if ok { shareURL = dest } else { feedback = (String(localized: "La fiche n'a pas pu être écrite."), false) } }
         }

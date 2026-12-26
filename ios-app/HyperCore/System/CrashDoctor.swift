@@ -94,7 +94,7 @@ enum CrashDoctor {
 
         // the lines that report a problem, newest 200
         func errorLines(_ text: String) -> [String] {
-            let words = ["error", "erreur", "failed", "échec", "echec", "fatal", "panic", "refus", "cannot", "impossible", "abort"]
+            let words = ["error", "erreur", "failed", "failed", "echec", "fatal", "panic", "refus", "cannot", "could not", "impossible", "abort"]
             return text.split(separator: "\n").suffix(400).map { $0.lowercased() }.filter { l in words.contains { l.contains($0) } }.suffix(200).map { $0 }
         }
         let errors = errorLines(chainText) + errorLines(guestText) + errorLines(prevText)
@@ -109,7 +109,7 @@ enum CrashDoctor {
         let cause = RunJournal.lastExitCause()
         let verdict = ibuilder_classify_previous_run_exit(stage.isEmpty ? nil : stage, chainLast.isEmpty ? nil : chainLast, guestLast.isEmpty ? nil : guestLast, cause.isEmpty ? nil : cause)
 
-        if has(["out of memory", "jetsam", "memory pressure", "mémoire insuffisante", "mmap", "alloc"], and: ["fail", "échec", "cannot", "error", "impossible", "out of memory", "jetsam"]) {
+        if has(["out of memory", "jetsam", "memory pressure", "mémoire insuffisante", "not enough memory", "mmap", "alloc"], and: ["fail", "failed", "cannot", "could not", "error", "impossible", "out of memory", "jetsam"]) {
             return Diagnosis(
                 headline: String(localized: "Mémoire insuffisante"),
                 explanation: String(localized: "Le jeu a demandé plus de mémoire qu'iOS n'en laisse. Le profil « Mémoire » demande moins : 30 images par seconde, une 3D à moitié taille, et pas de préparation de shaders en arrière-plan pendant la partie."),
@@ -133,7 +133,7 @@ enum CrashDoctor {
                 explanation: String(localized: "Le jeu a voulu charger un module dynamique (.nro) que le build n'a pas préparé. Reconstruis le jeu ; si cela revient, partage les logs."),
                 fix: nil)
         }
-        if has(["shader", "spirv", "msl", "metal"], and: ["error", "erreur", "failed", "échec", "echec", "fatal"]) {
+        if has(["shader", "spirv", "msl", "metal"], and: ["error", "erreur", "failed", "failed", "echec", "fatal"]) {
             return Diagnosis(
                 headline: String(localized: "Un shader n'a pas pu être traduit"),
                 explanation: String(localized: "Au lieu de s'arrêter, le jeu peut continuer sans l'effet manquant. Tu peux aussi lancer « Préparer les shaders » depuis la page du jeu."),
@@ -239,7 +239,7 @@ enum CrashDoctor {
         }
         if undo.glCaptureCreated { try? FileManager.default.removeItem(at: glCaptureMarker(titleID)) }
         try? FileManager.default.removeItem(at: url)
-        RunJournal.app("diagnostic (\(titleID)) : retour au profil d'origine (\(undo.action.rawValue))")
+        RunJournal.app("diagnostic (\(titleID)): back to the original profile (\(undo.action.rawValue))")
         return String(localized: "Le profil d'origine de ce jeu est revenu.")
     }
 }

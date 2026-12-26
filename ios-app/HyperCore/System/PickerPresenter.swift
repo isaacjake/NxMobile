@@ -37,10 +37,10 @@ final class PickerPresenter: NSObject, UIDocumentPickerDelegate, UIAdaptivePrese
         let signing = SigningInspector.current
         let copy = signing.hasMismatch || signing.isWildcard
         copied = copy
-        PickerLog.shared.add("présentation demandée · signé=\(signing.infoPlistBundleID) · entitlement=\(signing.entitledBundleID ?? "illisible") · mode=\(copy ? "copie (profil décalé)" : "sur place")")
+        PickerLog.shared.add("presentation requested · signed=\(signing.infoPlistBundleID) · entitlement=\(signing.entitledBundleID ?? "unreadable") · mode=\(copy ? "copy (mismatched profile)" : "in place")")
 
         guard let host = Self.topViewController(), !host.isBeingDismissed, host.presentedViewController == nil else {
-            PickerLog.shared.add("aucun contrôleur pour présenter le sélecteur")
+            PickerLog.shared.add("no controller to present the picker")
             let cancel = self.onCancel
             finish()
             cancel?()
@@ -87,7 +87,7 @@ final class PickerPresenter: NSObject, UIDocumentPickerDelegate, UIAdaptivePrese
             for url in urls {
                 guard let adopted = TemporaryImportCleanup.adopt(url) else { continue }
                 guard let kept = TemporaryImportCleanup.keepInGames(adopted) else { continue }
-                PickerLog.shared.add("copie adoptée → \(kept.lastPathComponent)")
+                PickerLog.shared.add("copy adopted → \(kept.lastPathComponent)")
                 handler?(kept)
             }
             GamesFolder.shared.scan()
@@ -95,7 +95,7 @@ final class PickerPresenter: NSObject, UIDocumentPickerDelegate, UIAdaptivePrese
     }
 
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        PickerLog.shared.add("annulé par l'utilisateur")
+        PickerLog.shared.add("canceled by the user")
         let handler = onCancel
         finish()
         handler?()

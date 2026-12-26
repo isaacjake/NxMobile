@@ -175,7 +175,7 @@ enum HostStore {
             withTrusted { t in docs.withCString { d in pack.path.withCString { p in text { ibuilder_host_assess(d, app, t, p, $0, $1) } } } }
         }
         guard r.rc == 0 else {
-            RunJournal.app("moteur : examen de \(pack.lastPathComponent) → refusé · \(r.text)")
+            RunJournal.app("engine: checking \(pack.lastPathComponent) → refused · \(r.text)")
             return (nil, r.text)
         }
         let dec = JSONDecoder()
@@ -192,13 +192,13 @@ enum HostStore {
                 docs.withCString { d in pack.path.withCString { p in text { ibuilder_host_install(d, app, t, p, gameapp_sign, nil, activate ? 1 : 0, $0, $1) } } }
             }
         }
-        RunJournal.app("moteur : installation de \(pack.lastPathComponent) → \(r.rc == 0 ? "ok" : "refusée") · \(r.text)")
+        RunJournal.app("engine: installing \(pack.lastPathComponent) → \(r.rc == 0 ? "ok" : "refused") · \(r.text)")
         return (r.rc == 0, r.rc == untrustedCode, r.text)
     }
 
     static func activate(_ id: String) -> (ok: Bool, message: String) {
         let r = withApp { app in withTrusted { t in docs.withCString { d in id.withCString { i in text { ibuilder_host_activate(d, app, t, i, $0, $1) } } } } }
-        RunJournal.app("moteur : \(id.prefix(8)) → \(r.rc == 0 ? "actif" : "refusé") · \(r.text)")
+        RunJournal.app("engine: \(id.prefix(8)) → \(r.rc == 0 ? "active" : "refused") · \(r.text)")
         return (r.rc == 0, r.text)
     }
 
@@ -208,7 +208,7 @@ enum HostStore {
 
     static func delete(_ id: String) -> (ok: Bool, message: String) {
         let r = docs.withCString { d in id.withCString { i in text { ibuilder_host_delete(d, i, $0, $1) } } }
-        RunJournal.app("moteur : suppression de \(id.prefix(8)) → \(r.rc == 0 ? "ok" : "refusée") · \(r.text)")
+        RunJournal.app("engine: deleting \(id.prefix(8)) → \(r.rc == 0 ? "ok" : "refused") · \(r.text)")
         return (r.rc == 0, r.text)
     }
 
@@ -224,7 +224,7 @@ enum HostStore {
     static func reconcileAtLaunch(code: Int32) {
         let r = withApp { app in withTrusted { t in docs.withCString { d in text { ibuilder_host_reconcile(d, app, t, code, $0, $1) } } } }
         switch r.rc {
-        case 1: RunJournal.app("moteur : retour arrière automatique · \(r.text)")
+        case 1: RunJournal.app("engine: automatic rollback · \(r.text)")
         case 2: RunJournal.app("moteur : \(r.text)")
         default: break
         }

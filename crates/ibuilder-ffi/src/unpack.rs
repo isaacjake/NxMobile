@@ -69,13 +69,13 @@ fn lib() -> Result<&'static Lib, String> {
             .map(|n| CString::new(*n).unwrap())
             .map(|n| libc::dlopen(n.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL))
             .find(|h| !h.is_null())
-            .ok_or_else(|| "libarchive introuvable sur cet appareil".to_string())?;
+            .ok_or_else(|| "libarchive not found on this device".to_string())?;
             macro_rules! sym {
                 ($name:literal) => {{
                     let n = CString::new($name).unwrap();
                     let p = libc::dlsym(h, n.as_ptr());
                     if p.is_null() {
-                        return Err(format!("libarchive : symbole {} absent", $name));
+                        return Err(format!("libarchive: symbol {} missing", $name));
                     }
                     std::mem::transmute::<*mut c_void, _>(p)
                 }};
@@ -244,7 +244,7 @@ impl Reader<'_> {
         // SAFETY: the handle is live; the string is libarchive's own, copied at once.
         let p = unsafe { (self.l.error_string)(self.a) };
         let why = if p.is_null() {
-            "erreur inconnue".into()
+            "unknown error".into()
         } else {
             unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
         };
@@ -270,7 +270,7 @@ pub fn unpack(
         .iter()
         .map(|v| {
             CString::new(v.as_os_str().as_encoded_bytes())
-                .map_err(|_| "nom de fichier invalide".to_string())
+                .map_err(|_| "invalid file name".to_string())
         })
         .collect::<Result<_, _>>()?;
     let mut ptrs: Vec<*const c_char> = names.iter().map(|c| c.as_ptr()).collect();
@@ -281,13 +281,13 @@ pub fn unpack(
         a: unsafe { (l.read_new)() },
     };
     if r.a.is_null() {
-        return Err("libarchive : archive_read_new a échoué".into());
+        return Err("libarchive: archive_read_new failed".into());
     }
     unsafe {
         (l.support_format_all)(r.a);
         (l.support_filter_all)(r.a);
         if (l.open_filenames)(r.a, ptrs.as_ptr(), 1 << 20) != ARCHIVE_OK {
-            return Err(r.err("ouverture de l'archive"));
+            return Err(r.err("opening the archive"));
         }
     }
     let mut made: Vec<PathBuf> = Vec::new();
@@ -307,7 +307,7 @@ pub fn unpack(
         }
         if rc != ARCHIVE_OK && rc != ARCHIVE_WARN {
             cleanup_made(&made);
-            return Err(r.err("lecture de l'archive"));
+            return Err(r.err("reading the archive"));
         }
         let path = unsafe { (l.entry_pathname)(e) };
         let path = if path.is_null() {
@@ -326,7 +326,7 @@ pub fn unpack(
         if unsafe { (l.entry_is_encrypted)(e) } > 0 {
             cleanup_made(&made);
             return Err(format!(
-                "{file} : membre chiffré (mot de passe), non pris en charge"
+                "{file}: encrypted member (password), not supported"
             ));
         }
         let expected_size = if unsafe { (l.entry_size_is_set)(e) } != 0 {
@@ -336,7 +336,7 @@ pub fn unpack(
             {
                 cleanup_made(&made);
                 return Err(format!(
-                    "{file} : {} Go nécessaires, {} Go libres",
+                    "{file}: {} GB needed, {} GB free",
                     (size + MARGIN).div_ceil(1 << 30),
                     free >> 30
                 ));
@@ -401,12 +401,12 @@ pub fn unpack(
         made.push(out);
     }
     if made.is_empty() {
-        return Err("aucun jeu (.nsp, .xci, .nsz, .xcz, .nup) dans cette archive".into());
+        return Err("no game (.nsp, .xci, .nsz, .xcz, .nup) in this archive".into());
     }
     Ok(made)
 }
 
-const CANCELLED: &str = "annulé";
+const CANCELLED: &str = "canceled";
 
 /// Refuses a truncated archive entry when libarchive knows its expected size (e.g. a multi-volume RAR missing its
 /// trailing volume, where `archive_read_data` returns `0` before the member finishes).
@@ -415,7 +415,7 @@ fn check_entry_size(file: &str, expected: Option<u64>, written: u64) -> Result<(
         && written != exp
     {
         return Err(format!(
-            "{file} : archive incomplète ({written} octets extraits sur {exp}, volume manquant ou fichier tronqué)"
+            "{file}: incomplete archive ({written} bytes extracted out of {exp}, missing volume or truncated file)"
         ));
     }
     Ok(())
@@ -430,7 +430,7 @@ pub fn normalize(
     if path.is_file()
         && let Some(vols) = archive_volumes(path)
     {
-        let dest = path.parent().ok_or("dossier inconnu")?;
+        let dest = path.parent().ok_or("unknown folder")?;
         return unpack(&vols, dest, progress).map(|made| (made, vols));
     }
     let plan = repack::plan(path).map_err(|e| e.to_string())?;
@@ -438,7 +438,7 @@ pub fn normalize(
         return Ok((Vec::new(), Vec::new()));
     };
     if out.exists() {
-        return Err(format!("{} existe déjà", out.display()));
+        return Err(format!("{} already exists", out.display()));
     }
     let sources = match &plan {
         repack::Plan::Join { parts, .. } if path.is_file() => parts.clone(),
@@ -458,12 +458,12 @@ pub fn normalize(
             .sum(),
         _ => fs::metadata(path).map(|m| m.len()).unwrap_or(0),
     };
-    let dir = out.parent().ok_or("dossier inconnu")?;
+    let dir = out.parent().ok_or("unknown folder")?;
     if let Some(free) = free_bytes(dir)
         && free < need + MARGIN
     {
         return Err(format!(
-            "espace insuffisant : {} Mo nécessaires, {} Mo libres",
+            "not enough space: {} MB needed, {} MB free",
             (need + MARGIN) >> 20,
             free >> 20
         ));
@@ -535,8 +535,7 @@ pub unsafe extern "C" fn ibuilder_import_normalize(
                     for p in &made {
                         let _ = fs::remove_file(p);
                     }
-                    let msg =
-                        "nom de fichier avec un retour à la ligne : import refusé".to_string();
+                    let msg = "file name with a line break: import refused".to_string();
                     set_error(format!("import : {msg}"));
                     // SAFETY: `buf` valid for `cap` bytes by contract.
                     unsafe { fill(buf, cap, &msg) };
@@ -552,7 +551,7 @@ pub unsafe extern "C" fn ibuilder_import_normalize(
                         let _ = fs::remove_file(p);
                     }
                     let msg = format!(
-                        "rapport d'import trop long ({} octets, tampon {cap})",
+                        "import report too long ({} bytes, buffer {cap})",
                         text.len()
                     );
                     set_error(format!("import : {msg}"));
@@ -767,7 +766,7 @@ mod tests {
             .unwrap_or(false);
         if ok {
             let e = normalize(&d.join("x.zip"), &mut |_, _| true).unwrap_err();
-            assert!(e.contains("aucun jeu"), "{e}");
+            assert!(e.contains("no game"), "{e}");
         }
         let _ = fs::remove_dir_all(&d);
     }

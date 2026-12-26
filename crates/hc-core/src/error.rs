@@ -67,18 +67,18 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Io { what, source } => write!(f, "{what}: {source}"),
-            Error::Json { what, source } => write!(f, "{what}: JSON invalide ({source})"),
+            Error::Json { what, source } => write!(f, "{what}: invalid JSON ({source})"),
             Error::Checksum {
                 what,
                 expected,
                 stored,
             } => write!(
                 f,
-                "{what}: CRC32 stocké {stored:#010x} != calculé {expected:#010x}"
+                "{what}: stored CRC32 {stored:#010x} != computed {expected:#010x}"
             ),
             Error::Magic { found } => write!(
                 f,
-                "seed: magie {:?}, attendu \"IBSEED01\"",
+                "seed: magic {:?}, expected \"IBSEED01\"",
                 String::from_utf8_lossy(found)
             ),
             Error::Version {
@@ -87,24 +87,24 @@ impl fmt::Display for Error {
                 supported,
             } => write!(
                 f,
-                "{what}: version {version} inconnue (ce build lit la {supported})"
+                "{what}: unknown version {version} (this build reads {supported})"
             ),
             Error::Truncated { what, need, have } => {
-                write!(f, "{what}: tronqué ({have} octets, {need} requis)")
+                write!(f, "{what}: truncated ({have} bytes, {need} required)")
             }
             Error::Stale { age_secs, max_secs } => write!(
                 f,
-                "checkpoint trop vieux ({age_secs} s > {max_secs} s): run abandonné"
+                "checkpoint too old ({age_secs} s > {max_secs} s): run abandoned"
             ),
             Error::ClockSkew {
                 ahead_secs,
                 max_secs,
             } => write!(
                 f,
-                "checkpoint daté {ahead_secs} s dans le futur (> {max_secs} s): horloge incohérente"
+                "checkpoint dated {ahead_secs} s in the future (> {max_secs} s): inconsistent clock"
             ),
             Error::BadField(m) | Error::DuplicateName(m) | Error::UnsafeName(m) => f.write_str(m),
-            Error::TooLarge { bytes } => write!(f, "seed de {bytes} octets: limite 4 Gio"),
+            Error::TooLarge { bytes } => write!(f, "seed of {bytes} bytes: limit 4 GiB"),
         }
     }
 }

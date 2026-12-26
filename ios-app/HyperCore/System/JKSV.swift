@@ -144,7 +144,7 @@ enum JKSV {
             cleanupEmptyGameDir()
             return Outcome(ok: false, message: String(localized: "Remplacement de la sauvegarde impossible : l'ancienne est intacte."))
         case .liveAside(let aside):
-            RunJournal.app("JKSV : l'ancienne sauvegarde de \(gameName) est restée dans \(aside.lastPathComponent)")
+            RunJournal.app("JKSV: the old save of \(gameName) stayed in \(aside.lastPathComponent)")
             // `kept` exists here (a live save is always snapshotted first): that snapshot is where the old save is
             let stamp = kept.map { formatStamp($0.date) } ?? "?"
             return Outcome(ok: false, message: String(localized: "Remplacement de la sauvegarde impossible : restaure le snapshot avant-import du \(stamp)."))
@@ -153,7 +153,7 @@ enum JKSV {
         if !gameName.isEmpty && !fm.fileExists(atPath: nameURL.path) {
             try? gameName.write(to: nameURL, atomically: true, encoding: .utf8)
         }
-        RunJournal.app("JKSV : import dans \(gameName) (\(said))" + (kept.map { " · ancienne sauvegarde gardée : \($0.folder)" } ?? ""))
+        RunJournal.app("JKSV: import into \(gameName) (\(said))" + (kept.map { " · old save kept: \($0.folder)" } ?? ""))
         let what = summary(said)
         let message = kept.map { String(localized: "Sauvegarde JKSV importée dans \(gameName) (\(what)) · l'ancienne est gardée (snapshot avant-import du \(formatStamp($0.date))).") }
             ?? String(localized: "Sauvegarde JKSV importée dans \(gameName) (\(what)).")

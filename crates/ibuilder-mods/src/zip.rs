@@ -40,7 +40,7 @@ impl Zip {
         let mut file = File::open(path)?;
         let len = file.seek(SeekFrom::End(0))?;
         if len < 22 {
-            return Err(bad("ce fichier n'est pas une archive zip"));
+            return Err(bad("this file is not a zip archive"));
         }
         // the end-of-central-directory record: in the last 22 + 65535 bytes (the comment is at most 65535)
         let tail_len = len.min(65_557);
@@ -50,19 +50,17 @@ impl Zip {
         let eocd = (0..=tail.len() - 22)
             .rev()
             .find(|&i| tail[i..i + 4] == [0x50, 0x4b, 0x05, 0x06])
-            .ok_or_else(|| {
-                bad("ce fichier n'est pas une archive zip (fin de répertoire introuvable)")
-            })?;
+            .ok_or_else(|| bad("this file is not a zip archive (end of directory not found)"))?;
         let count = u16le(&tail, eocd + 10) as usize;
         let cd_size = u32le(&tail, eocd + 12) as u64;
         let cd_off = u32le(&tail, eocd + 16) as u64;
         if count == 0xFFFF || cd_size == 0xFFFF_FFFF || cd_off == 0xFFFF_FFFF {
             return Err(bad(
-                "archive zip64 (plus de 4 Gio ou 65 535 fichiers) : non prise en charge, utilise un dossier",
+                "zip64 archive (over 4 GiB or 65,535 files): not supported, use a folder",
             ));
         }
         if cd_off.checked_add(cd_size).is_none_or(|e| e > len) || cd_size > 64 << 20 {
-            return Err(bad("répertoire de l'archive zip illisible"));
+            return Err(bad("the zip archive's directory cannot be read"));
         }
         file.seek(SeekFrom::Start(cd_off))?;
         let mut cd = vec![0u8; cd_size as usize];
@@ -71,7 +69,7 @@ impl Zip {
         let mut p = 0usize;
         for _ in 0..count {
             if p + 46 > cd.len() || cd[p..p + 4] != [0x50, 0x4b, 0x01, 0x02] {
-                return Err(bad("répertoire de l'archive zip abîmé"));
+                return Err(bad("the zip archive's directory is damaged"));
             }
             let flags = u16le(&cd, p + 8);
             let method = u16le(&cd, p + 10);
@@ -85,12 +83,10 @@ impl Zip {
             );
             let local = u32le(&cd, p + 42) as u64;
             if p + 46 + nl + el + cl > cd.len() {
-                return Err(bad("répertoire de l'archive zip abîmé"));
+                return Err(bad("the zip archive's directory is damaged"));
             }
             if csize == 0xFFFF_FFFF || size == 0xFFFF_FFFF || local == 0xFFFF_FFFF {
-                return Err(bad(
-                    "archive zip64 : non prise en charge, utilise un dossier",
-                ));
+                return Err(bad("zip64 archive: not supported, use a folder"));
             }
             let raw = &cd[p + 46..p + 46 + nl];
             let name = if flags & 0x800 != 0 {
@@ -118,11 +114,11 @@ impl Zip {
     pub fn extract(&mut self, i: usize, out: &mut dyn Write) -> io::Result<u64> {
         let m = self.members[i].clone();
         if m.encrypted {
-            return Err(bad(&format!("{} est chiffré dans l'archive", m.name)));
+            return Err(bad(&format!("{} is encrypted in the archive", m.name)));
         }
         if m.method != 0 && m.method != 8 {
             return Err(bad(&format!(
-                "{} : méthode de compression {} non prise en charge",
+                "{}: compression method {} not supported",
                 m.name, m.method
             )));
         }
@@ -130,7 +126,7 @@ impl Zip {
         let mut h = [0u8; 30];
         self.file.read_exact(&mut h)?;
         if h[..4] != [0x50, 0x4b, 0x03, 0x04] {
-            return Err(bad(&format!("{} : en-tête local abîmé", m.name)));
+            return Err(bad(&format!("{}: damaged local header", m.name)));
         }
         let skip = u16le(&h, 26) as i64 + u16le(&h, 28) as i64;
         self.file.seek(SeekFrom::Current(skip))?;
@@ -151,7 +147,7 @@ impl Zip {
             written += n as u64;
             if written > m.size {
                 return Err(bad(&format!(
-                    "{} : plus grand que son entrée dans l'archive",
+                    "{}: larger than its entry in the archive",
                     m.name
                 )));
             }
@@ -160,7 +156,7 @@ impl Zip {
         }
         if written != m.size || crc.finalize() != m.crc {
             return Err(bad(&format!(
-                "{} : contenu abîmé (taille ou CRC-32)",
+                "{}: damaged content (size or CRC-32)",
                 m.name
             )));
         }

@@ -145,7 +145,7 @@ enum BuildSlots {
         // the active game was deleted from the library (`games/<id>` is gone, `remove` already took its slot): its files in Documents are
         // nobody's any more, and keeping them as a slot would bring back gigabytes no library entry shows.  Nothing to keep is not a failure.
         guard gameFolderExists(tid) else {
-            RunJournal.app("emplacement de jeu (\(tid)) non enregistré : le jeu n'est plus dans la bibliothèque")
+            RunJournal.app("game slot (\(tid)) not saved: the game is no longer in the library")
             return true
         }
         let fm = FileManager.default
@@ -171,12 +171,12 @@ enum BuildSlots {
             } else {
                 try fm.moveItem(at: tmp, to: dest)
             }
-            RunJournal.app("emplacement de jeu enregistré : \(tid) (\(kept.count) éléments)")
+            RunJournal.app("game slot saved: \(tid) (\(kept.count) items)")
             notifyChanged()
             return true
         } catch {
             try? fm.removeItem(at: tmp)
-            RunJournal.app("emplacement de jeu (\(tid)) non enregistré : \(error.localizedDescription)")
+            RunJournal.app("game slot (\(tid)) not saved: \(error.localizedDescription)")
             return false
         }
     }
@@ -243,14 +243,14 @@ enum BuildSlots {
                 try? fm.removeItem(at: docs.appendingPathComponent(item.path))
             }
             try? fm.removeItem(at: markerURL)
-            RunJournal.app("emplacement de jeu activé : \(tid)")
+            RunJournal.app("game slot activated: \(tid)")
             notifyChanged()
             return .activated
         } catch {
             unstage()
             // the marker stays only once files started to be swapped: then the game is not « active » and the next activation redoes the whole swap
             if !swapping { try? fm.removeItem(at: markerURL) }
-            RunJournal.app("activation de l'emplacement (\(tid)) impossible : \(error.localizedDescription)")
+            RunJournal.app("could not activate the slot (\(tid)): \(error.localizedDescription)")
             return .failed(String(localized: "Le jeu n'a pas pu être préparé : \(error.localizedDescription)"))
         }
     }

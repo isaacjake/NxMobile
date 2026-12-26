@@ -118,28 +118,26 @@ impl Manifest {
     pub fn validate(&self) -> Result<()> {
         if self.format != FORMAT {
             return Err(Error::bad(format!(
-                "manifeste: format {:?}, attendu {FORMAT:?}",
+                "manifest: format {:?}, expected {FORMAT:?}",
                 self.format
             )));
         }
         let title = self.title.trim();
         if title.is_empty() || self.title.chars().count() > 200 {
             return Err(Error::bad(format!(
-                "manifeste: titre vide ou trop long ({:?})",
+                "manifest: title empty or too long ({:?})",
                 self.title
             )));
         }
         if self.title.chars().any(|c| c.is_control()) {
-            return Err(Error::bad("manifeste: caractère de contrôle dans le titre"));
+            return Err(Error::bad("manifest: control character in the title"));
         }
         if self.version == 0 {
-            return Err(Error::bad(
-                "manifeste: version 0 (la révision commence à 1)",
-            ));
+            return Err(Error::bad("manifest: version 0 (the revision starts at 1)"));
         }
         if self.profiles.is_empty() || self.profiles.len() > MAX_PROFILES {
             return Err(Error::bad(format!(
-                "manifeste: {} profils (attendu 1..={MAX_PROFILES})",
+                "manifest: {} profiles (expected 1..={MAX_PROFILES})",
                 self.profiles.len()
             )));
         }
@@ -155,25 +153,25 @@ impl Manifest {
             }
             if p.title_id != id {
                 return Err(Error::bad(format!(
-                    "manifeste: profil {:?} annonce title_id {:?}",
+                    "manifest: profile {:?} declares title_id {:?}",
                     p.path, p.title_id
                 )));
             }
             if p.version == 0 {
                 return Err(Error::bad(format!(
-                    "manifeste: profil {:?} version 0",
+                    "manifest: profile {:?} version 0",
                     p.path
                 )));
             }
             if p.size == 0 || p.size > MAX_PROFILE_BYTES {
                 return Err(Error::bad(format!(
-                    "manifeste: profil {:?} taille {} hors de 1..={MAX_PROFILE_BYTES}",
+                    "manifest: profile {:?} size {} outside 1..={MAX_PROFILE_BYTES}",
                     p.path, p.size
                 )));
             }
             if unhex32(&p.sha256).is_none() {
                 return Err(Error::bad(format!(
-                    "manifeste: profil {:?} sha256 non hexadécimal",
+                    "manifest: profile {:?} sha256 is not hexadecimal",
                     p.path
                 )));
             }
@@ -217,12 +215,12 @@ impl Manifest {
 
     /// Les octets du manifeste, tels qu'ils sont signés et stockés.
     pub fn to_json(&self) -> Result<Vec<u8>> {
-        serde_json::to_vec(self).map_err(|e| Error::json("manifeste", e))
+        serde_json::to_vec(self).map_err(|e| Error::json("manifest", e))
     }
 
     /// Relit un manifeste **déjà authentifié**.
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        let m: Manifest = serde_json::from_slice(bytes).map_err(|e| Error::json("manifeste", e))?;
+        let m: Manifest = serde_json::from_slice(bytes).map_err(|e| Error::json("manifest", e))?;
         m.validate()?;
         Ok(m)
     }
@@ -273,7 +271,7 @@ pub struct ProfileMeta {
 /// la règle « ne jamais écraser un profil installé plus récent » ne peut pas être tenue.
 pub fn read_profile_meta(bytes: &[u8]) -> Result<ProfileMeta> {
     let text = std::str::from_utf8(bytes)
-        .map_err(|_| Error::bad("profil: octets non UTF-8 (un game.tsv est du texte)"))?;
+        .map_err(|_| Error::bad("profile: bytes are not UTF-8 (a game.tsv is text)"))?;
     let mut title_id: Option<String> = None;
     let mut version = None;
     let mut display = None;
@@ -288,7 +286,7 @@ pub fn read_profile_meta(bytes: &[u8]) -> Result<ProfileMeta> {
             "title_id" => {
                 let v = fields.next().unwrap_or("").trim().to_ascii_uppercase();
                 if !is_title_id(&v) {
-                    return Err(Error::bad(format!("profil: title_id {v:?} invalide")));
+                    return Err(Error::bad(format!("profile: invalid title_id {v:?}")));
                 }
                 title_id = Some(v);
             }
@@ -299,7 +297,7 @@ pub fn read_profile_meta(bytes: &[u8]) -> Result<ProfileMeta> {
                     .and_then(|n| n.parse::<u32>().ok())
                     .ok_or_else(|| {
                         Error::bad(format!(
-                            "profil: ligne build avec une révision {rev:?} invalide"
+                            "profile: build line with an invalid revision {rev:?}"
                         ))
                     })?;
                 version = Some(n);
@@ -321,7 +319,7 @@ pub fn read_profile_meta(bytes: &[u8]) -> Result<ProfileMeta> {
             _ => {}
         }
     }
-    let title_id = title_id.ok_or_else(|| Error::bad("profil: ligne title_id absente"))?;
+    let title_id = title_id.ok_or_else(|| Error::bad("profile: title_id line missing"))?;
     Ok(ProfileMeta {
         title_id,
         version: version.unwrap_or(0),

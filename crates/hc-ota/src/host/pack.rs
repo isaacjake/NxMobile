@@ -103,7 +103,7 @@ pub fn assemble(manifest: &HostManifest, host: &[u8], seed: &[u8; 32]) -> Result
     }
     let mjson = manifest.to_json()?;
     if mjson.len() as u64 > MAX_MANIFEST as u64 {
-        return Err(Error::bad("manifeste moteur trop grand"));
+        return Err(Error::bad("engine manifest too large"));
     }
     let publisher = ed25519::public_key(seed);
     let sig = ed25519::sign(seed, &payload(&publisher, &mjson));
@@ -152,7 +152,7 @@ struct ParsedHeader {
 fn parse_header(header: &[u8], file_len: u64) -> Result<ParsedHeader> {
     if header.len() < HEADER {
         return Err(Error::Truncated {
-            what: "pack moteur: en-tête".into(),
+            what: "engine pack: header".into(),
             need: HEADER as u64,
             have: header.len() as u64,
         });
@@ -161,31 +161,31 @@ fn parse_header(header: &[u8], file_len: u64) -> Result<ParsedHeader> {
     magic.copy_from_slice(&header[..8]);
     if magic == LEGACY_MAGIC {
         return Err(Error::bad(
-            "pack moteur au format IBHOST01 (sans clé d'éditeur) : refusé. Ce format n'est plus accepté ; l'éditeur doit refaire le pack avec `hc-ota-host pack` (IBHOST02, qui porte sa clé)",
+            "engine pack in the IBHOST01 format (no publisher key): refused. This format is no longer accepted; the publisher must remake the pack with `hc-ota-host pack` (IBHOST02, which carries its key)",
         ));
     }
     if magic != MAGIC {
         return Err(Error::bad(format!(
-            "pack moteur: magie {:?}, attendu \"IBHOST02\"",
+            "engine pack: magic {:?}, expected \"IBHOST02\"",
             String::from_utf8_lossy(&magic)
         )));
     }
     let version = u32_at(header, 8);
     if version != VERSION {
         return Err(Error::Version {
-            what: "pack moteur".into(),
+            what: "engine pack".into(),
             version,
             supported: VERSION,
         });
     }
     if u32_at(header, 12) != 0 || u32_at(header, 44) != 0 {
-        return Err(Error::bad("pack moteur: champ réservé non nul"));
+        return Err(Error::bad("engine pack: reserved field is not zero"));
     }
     let stored = u32_at(header, HEADER_CRC_OFF);
     let computed = hc_core::crc32(&header[..HEADER_CRC_OFF]);
     if stored != computed {
         return Err(Error::Checksum {
-            what: "pack moteur: en-tête".into(),
+            what: "engine pack: header".into(),
             expected: computed,
             stored,
         });
@@ -193,24 +193,24 @@ fn parse_header(header: &[u8], file_len: u64) -> Result<ParsedHeader> {
     let total = u64_at(header, TOTAL_OFF);
     if total != file_len {
         return Err(Error::bad(format!(
-            "pack moteur: {file_len} octets, l'en-tête en annonce {total}",
+            "engine pack: {file_len} bytes, the header declares {total}",
         )));
     }
     let mlen = u32_at(header, MANIFEST_LEN_OFF);
     if mlen == 0 || mlen > MAX_MANIFEST {
         return Err(Error::bad(format!(
-            "pack moteur: manifest_len {mlen} hors de 1..={MAX_MANIFEST}"
+            "engine pack: manifest_len {mlen} outside 1..={MAX_MANIFEST}"
         )));
     }
     let hlen = u64_at(header, HOST_LEN_OFF);
     if hlen == 0 || hlen > MAX_HOST_BYTES {
         return Err(Error::bad(format!(
-            "pack moteur: host_len {hlen} hors de 1..={MAX_HOST_BYTES}"
+            "engine pack: host_len {hlen} outside 1..={MAX_HOST_BYTES}"
         )));
     }
     if HEADER as u64 + mlen as u64 + hlen != total {
         return Err(Error::bad(
-            "pack moteur: en-tête + manifeste + dylib ne font pas la taille du fichier",
+            "engine pack: header + manifest + dylib do not add up to the file size",
         ));
     }
     let mstored = u32_at(header, MANIFEST_CRC_OFF);
@@ -218,13 +218,13 @@ fn parse_header(header: &[u8], file_len: u64) -> Result<ParsedHeader> {
     publisher.copy_from_slice(&header[KEY_OFF..KEY_OFF + 32]);
     if publisher.iter().all(|&b| b == 0) {
         return Err(Error::bad(
-            "pack moteur sans clé d'éditeur (32 zéros) : refusé",
+            "engine pack without a publisher key (32 zeros): refused",
         ));
     }
     let mut sig = [0u8; 64];
     sig.copy_from_slice(&header[SIG_OFF..SIG_OFF + 64]);
     if sig.iter().all(|&b| b == 0) {
-        return Err(Error::sig("absente du pack (64 zéros)"));
+        return Err(Error::sig("missing from the pack (64 zeros)"));
     }
     Ok(ParsedHeader {
         mlen,
@@ -239,14 +239,14 @@ fn verify_manifest(hdr: &ParsedHeader, mbytes: &[u8]) -> Result<HostManifest> {
     let mcrc = hc_core::crc32(mbytes);
     if mcrc != hdr.mstored {
         return Err(Error::Checksum {
-            what: "pack moteur: manifeste".into(),
+            what: "engine pack: manifest".into(),
             expected: mcrc,
             stored: hdr.mstored,
         });
     }
     // la signature, par la clé du pack, avant toute lecture du JSON
     ed25519::verify(&hdr.publisher, &payload(&hdr.publisher, mbytes), &hdr.sig)
-        .map_err(|_| Error::sig("la signature du pack ne correspond pas à la clé d'éditeur qu'il porte (pack altéré ou clé falsifiée)"))?;
+        .map_err(|_| Error::sig("the pack's signature does not match the publisher key it carries (altered pack or forged key)"))?;
     let manifest = HostManifest::from_json(mbytes)?;
     manifest.validate()?;
     Ok(manifest)
@@ -291,28 +291,28 @@ pub fn verify_bytes(bytes: &[u8]) -> Result<VerifiedHostPack> {
 pub fn verify(path: &Path) -> Result<VerifiedHostPack> {
     use std::io::Read;
     let mut file = std::fs::File::open(path)
-        .map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+        .map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
     let meta = file
         .metadata()
-        .map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+        .map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
     let limit = HEADER as u64 + MAX_MANIFEST as u64 + MAX_HOST_BYTES;
     if meta.len() > limit {
         return Err(Error::TooLarge { bytes: meta.len() });
     }
     if meta.len() < HEADER as u64 {
         return Err(Error::Truncated {
-            what: "pack moteur: en-tête".into(),
+            what: "engine pack: header".into(),
             need: HEADER as u64,
             have: meta.len(),
         });
     }
     let mut header = [0u8; HEADER];
     file.read_exact(&mut header)
-        .map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+        .map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
     let hdr = parse_header(&header, meta.len())?;
     let mut mbytes = vec![0u8; hdr.mlen as usize];
     file.read_exact(&mut mbytes)
-        .map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+        .map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
     let manifest = verify_manifest(&hdr, &mbytes)?;
     drop(mbytes);
     if hdr.hlen != manifest.host.size {
@@ -324,7 +324,7 @@ pub fn verify(path: &Path) -> Result<VerifiedHostPack> {
     }
     let mut host = vec![0u8; hdr.hlen as usize];
     file.read_exact(&mut host)
-        .map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+        .map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
     verify_host_slice(&manifest, &host)?;
     Ok(VerifiedHostPack {
         publisher: hdr.publisher,

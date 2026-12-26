@@ -328,9 +328,9 @@ struct BuildToolsView: View {
             let bridge = ShaderBridge.shared
             let ok = bridge.load()
             var lines: [String] = []
-            lines.append("dlopen : \(ok ? "ok" : "échec")")
+            lines.append("dlopen : \(ok ? "ok" : "failed")")
             if let v = bridge.version { lines.append("version : \(v)") }
-            if let e = bridge.lastError { lines.append("erreur : \(e)") }
+            if let e = bridge.lastError { lines.append("error: \(e)") }
             if ok {
                 // A deliberately invalid job file: the point is that the export runs, answers,
                 // and hands its stderr back — not that a shader is translated.

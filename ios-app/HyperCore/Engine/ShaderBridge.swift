@@ -77,11 +77,11 @@ final class ShaderBridge {
         defer { lock.unlock() }
         if _loaded { return true }
         guard Self.frameworkPresent else {
-            _lastError = "RyujinxShaderBridge.framework absent du bundle"
+            _lastError = "RyujinxShaderBridge.framework missing from the bundle"
             return false
         }
         guard let h = dlopen(Self.frameworkPath, RTLD_NOW | RTLD_LOCAL) else {
-            _lastError = dlerror().map { String(cString: $0) } ?? "dlopen échoué"
+            _lastError = dlerror().map { String(cString: $0) } ?? "dlopen failed"
             return false
         }
         handle = h
@@ -90,7 +90,7 @@ final class ShaderBridge {
               let tsym = dlsym(h, "hc_ryujinx_translate"),
               let fsym = dlsym(h, "hyper_shader_bridge_free")
         else {
-            _lastError = "symboles hc_ryujinx_translate / hyper_shader_bridge_* manquants"
+            _lastError = "symbols hc_ryujinx_translate / hyper_shader_bridge_* missing"
             return false
         }
         let versionFn = unsafeBitCast(vsym, to: VersionFn.self)
@@ -118,7 +118,7 @@ final class ShaderBridge {
     /// Nothing here is allowed to trap: a missing bridge is an error value, not a crash.
     func translate(arguments: [String]) -> Translation {
         guard load(), let fn = translateFn else {
-            return Translation(rc: -3, stdout: "", stderr: lastError ?? "pont non chargé")
+            return Translation(rc: -3, stdout: "", stderr: lastError ?? "bridge not loaded")
         }
         let cstrings: [UnsafeMutablePointer<CChar>?] = arguments.map { strdup($0) }
         defer { cstrings.forEach { free($0) } }

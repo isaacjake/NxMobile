@@ -71,9 +71,9 @@ fn none_marker(pack: &Path) -> PathBuf {
 pub fn abi_refusal(abi: u32, app_hyper_abi: u32) -> Option<String> {
     (abi != app_hyper_abi).then(|| {
         format!(
-            "l'interface entre l'app et le moteur a changé (version {} → {app_hyper_abi}) : son moteur ne peut plus tourner dans cette app",
+            "the interface between the app and the engine has changed (version {} → {app_hyper_abi}): its engine can no longer run in this app",
             if abi == u32::MAX {
-                "inconnue".to_string()
+                "unknown".to_string()
             } else {
                 abi.to_string()
             }
@@ -86,13 +86,12 @@ pub fn abi_refusal(abi: u32, app_hyper_abi: u32) -> Option<String> {
 pub fn verdict(stamp: Option<&str>, pack: &Path, app_hyper_abi: u32) -> Verdict {
     let Some(s) = parse_framework_stamp(stamp) else {
         return Verdict::Refused(
-            "construit avant le suivi des versions : on ne sait pas quel moteur il contient".into(),
+            "built before versions were tracked: there is no way to know which engine it contains"
+                .into(),
         );
     };
     if s.export_only {
-        return Verdict::Refused(
-            "signé pour l'export seulement : il ne se lance pas dans iBuilder".into(),
-        );
+        return Verdict::Refused("signed for export only: it does not start in iBuilder".into());
     }
     if let Some(why) = abi_refusal(
         s.hyper_abi.unwrap_or(HYPER_ABI_BEFORE_STAMPS),
@@ -108,7 +107,7 @@ pub fn verdict(stamp: Option<&str>, pack: &Path, app_hyper_abi: u32) -> Verdict 
             [one] if has_map => one.clone(),
             [_, _, ..] => {
                 return Verdict::Refused(format!(
-                    "sa bibliothèque de shaders a plusieurs versions ({}) : celle de son moteur ne peut pas être reconnue",
+                    "its shader library has several versions ({}): its engine's cannot be identified",
                     chains.join(", ")
                 ));
             }
@@ -129,15 +128,13 @@ pub fn verdict(stamp: Option<&str>, pack: &Path, app_hyper_abi: u32) -> Verdict 
         if is_file(&none_marker(pack)) {
             return Verdict::Bootable { chain };
         }
-        return Verdict::Refused(
-            "sa bibliothèque de shaders n'est plus là : il faut le reconstruire".into(),
-        );
+        return Verdict::Refused("its shader library is gone: it has to be rebuilt".into());
     }
     if !is_dir(pack) && is_file(&none_marker(pack)) {
         return Verdict::Bootable { chain };
     }
     Verdict::Refused(format!(
-        "la bibliothèque de shaders de son moteur (chaîne {chain}) n'est plus là : il faut le reconstruire"
+        "its engine's shader library (chain {chain}) is gone: it has to be rebuilt"
     ))
 }
 

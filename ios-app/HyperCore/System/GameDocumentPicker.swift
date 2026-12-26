@@ -36,12 +36,12 @@ final class PickerLog: ObservableObject {
 final class LoggingDocumentPicker: UIDocumentPickerViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        PickerLog.shared.add("sélecteur affiché")
+        PickerLog.shared.add("picker shown")
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        PickerLog.shared.add("sélecteur fermé (délégué appelé ? voir les lignes ci-dessus)")
+        PickerLog.shared.add("picker closed (delegate called? see the lines above)")
     }
 }
 
@@ -63,7 +63,7 @@ struct GameDocumentPicker: UIViewControllerRepresentable {
         picker.allowsMultipleSelection = allowsMultiple
         picker.delegate = context.coordinator
         let signing = SigningInspector.current
-        PickerLog.shared.add("picker ouvert · signé=\(signing.infoPlistBundleID) · entitlement=\(signing.entitledBundleID ?? "illisible")")
+        PickerLog.shared.add("picker open · signed=\(signing.infoPlistBundleID) · entitlement=\(signing.entitledBundleID ?? "illisible")")
         return picker
     }
 
@@ -84,7 +84,7 @@ struct GameDocumentPicker: UIViewControllerRepresentable {
         }
 
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            PickerLog.shared.add("annulé par l'utilisateur")
+            PickerLog.shared.add("canceled by the user")
             onCancel()
         }
     }

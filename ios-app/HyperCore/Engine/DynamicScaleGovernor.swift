@@ -97,7 +97,7 @@ final class DynamicScaleGovernor {
         guard coolBoostEnabled else { return "" }
         switch stage {
         case .nominal: return "CB"
-        case .preventive: return "CB-Éco"
+        case .preventive: return "CB-Eco"
         case .hot: return "CB-Chaud"
         }
     }

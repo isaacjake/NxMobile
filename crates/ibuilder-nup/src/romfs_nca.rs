@@ -775,7 +775,7 @@ fn write_descriptor_for(
         sidecar_len: raw.len() as u64,
     };
     say(&format!(
-        "DirectArchive: {} — {} fichiers, {} dossiers, {} octets de RomFS laissés dans {}{}; image {} octets ({} alloués), sidecar {} octets",
+        "DirectArchive: {} — {} files, {} folders, {} bytes of RomFS left in {}{}; image {} bytes ({} allocated), sidecar {} bytes",
         image.display(),
         files,
         dirs,
@@ -1115,7 +1115,7 @@ impl Mount {
             .map_err(|e| Error::Msg(format!("{}: {e}", sidecar.display())))?;
         let read = |off: u64, buf: &mut [u8]| match romfs.read_at(off, buf) {
             Ok(n) if n == buf.len() => Ok(()),
-            Ok(n) => Err(format!("{n} octets lus sur {}", buf.len())),
+            Ok(n) => Err(format!("{n} bytes read out of {}", buf.len())),
             Err(e) => Err(e.to_string()),
         };
         let (_, tables, _, sha) = read_window(&read, romfs.len())

@@ -89,12 +89,12 @@ pub struct HostManifest {
 fn plain(what: &str, s: &str, max: usize) -> Result<()> {
     if s.trim().is_empty() || s.chars().count() > max {
         return Err(Error::bad(format!(
-            "manifeste moteur: {what} vide ou trop long ({s:?})"
+            "engine manifest: {what} empty or too long ({s:?})"
         )));
     }
     if s.chars().any(|c| c.is_control()) {
         return Err(Error::bad(format!(
-            "manifeste moteur: caractère de contrôle dans {what}"
+            "engine manifest: control character in {what}"
         )));
     }
     Ok(())
@@ -112,63 +112,61 @@ pub fn is_sha256_hex(s: &str) -> bool {
 
 impl HostManifest {
     pub fn to_json(&self) -> Result<Vec<u8>> {
-        serde_json::to_vec(self).map_err(|e| Error::json("sérialisation du manifeste moteur", e))
+        serde_json::to_vec(self).map_err(|e| Error::json("serializing the engine manifest", e))
     }
 
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        serde_json::from_slice(bytes).map_err(|e| Error::json("manifeste moteur", e))
+        serde_json::from_slice(bytes).map_err(|e| Error::json("engine manifest", e))
     }
 
     /// Toutes les règles de forme. Appelée après la signature (le JSON hostile n'est jamais interprété avant).
     pub fn validate(&self) -> Result<()> {
         if self.format != FORMAT {
             return Err(Error::bad(format!(
-                "manifeste moteur: format {:?}, attendu {FORMAT:?}",
+                "engine manifest: format {:?}, expected {FORMAT:?}",
                 self.format
             )));
         }
-        plain("titre", &self.title, 200)?;
+        plain("title", &self.title, 200)?;
         plain("date", &self.created, 40)?;
-        plain("base du moteur", &self.engine.base, 200)?;
-        plain("série du moteur", &self.engine.series, 200)?;
-        plain("libellé du moteur", &self.engine.label, 60)?;
+        plain("engine base", &self.engine.base, 200)?;
+        plain("engine series", &self.engine.series, 200)?;
+        plain("engine label", &self.engine.label, 60)?;
         if self.version == 0 {
-            return Err(Error::bad(
-                "manifeste moteur: révision 0 (elle commence à 1)",
-            ));
+            return Err(Error::bad("engine manifest: revision 0 (it starts at 1)"));
         }
         if self.platform != "ios" && self.platform != "sim" {
             return Err(Error::bad(format!(
-                "manifeste moteur: plateforme {:?} (ios ou sim)",
+                "engine manifest: platform {:?} (ios or sim)",
                 self.platform
             )));
         }
         if self.host.file != HOST_FILE {
             return Err(Error::bad(format!(
-                "manifeste moteur: fichier {:?}, attendu {HOST_FILE:?}",
+                "engine manifest: file {:?}, expected {HOST_FILE:?}",
                 self.host.file
             )));
         }
         if self.host.size == 0 || self.host.size > MAX_HOST_BYTES {
             return Err(Error::bad(format!(
-                "manifeste moteur: taille {} hors de 1..={MAX_HOST_BYTES}",
+                "engine manifest: size {} outside 1..={MAX_HOST_BYTES}",
                 self.host.size
             )));
         }
         if !is_sha256_hex(&self.host.sha256) {
             return Err(Error::bad(
-                "manifeste moteur: sha256 de l'hôte invalide (64 hexadécimaux minuscules)",
+                "engine manifest: invalid host sha256 (64 lowercase hexadecimal digits)",
             ));
         }
         if !is_chain_id(&self.chain) {
             return Err(Error::bad(format!(
-                "manifeste moteur: chaîne {:?} (12 hexadécimaux minuscules attendus)",
+                "engine manifest: chain {:?} (12 lowercase hexadecimal digits expected)",
                 self.chain
             )));
         }
         if self.abi.symbols.is_empty() || self.abi.symbols.len() > MAX_SYMBOLS {
             return Err(Error::bad(format!(
-                "manifeste moteur: {} symboles (1..={MAX_SYMBOLS})",
+                "engine manifest: {} symbols (1..={MAX_SYMBOLS})",
                 self.abi.symbols.len()
             )));
         }
@@ -180,16 +178,16 @@ impl HostManifest {
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'$' | b'.'));
             if !ok {
                 return Err(Error::bad(format!(
-                    "manifeste moteur: nom de symbole {s:?} refusé"
+                    "engine manifest: symbol name {s:?} refused"
                 )));
             }
             if !seen.insert(s.as_str()) {
-                return Err(Error::DuplicatePath(format!("symbole {s} en double")));
+                return Err(Error::DuplicatePath(format!("duplicate symbol {s}")));
             }
         }
         if self.app.max_build != 0 && self.app.min_build > self.app.max_build {
             return Err(Error::bad(format!(
-                "manifeste moteur: min_build {} > max_build {}",
+                "engine manifest: min_build {} > max_build {}",
                 self.app.min_build, self.app.max_build
             )));
         }

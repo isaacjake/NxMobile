@@ -155,7 +155,7 @@ enum PartialBuild {
         if let file { queue.remove(file) }
         chain.forgetPause()
         if let file, ChainRunner.sameContainer(ResumeBuild.shared.note?.game, file) { ResumeBuild.shared.dismiss() }
-        RunJournal.app("build partiel : écarte \(name) (\(p.folders.count) dossier(s), \(p.files.count) fichier(s))")
+        RunJournal.app("partial build: setting aside \(name) (\(p.folders.count) folder(s), \(p.files.count) file(s))")
         Task {
             let freed = await Task.detached(priority: .utility) { () -> Int64 in
                 let fm = FileManager.default
@@ -168,7 +168,7 @@ enum PartialBuild {
             isDiscarding = false
             library.refresh()
             let line = String(localized: "Build partiel de « \(name) » écarté : \(byteText(freed)) libérés.")
-            RunJournal.app("build partiel écarté : \(name), \(byteText(freed)) libérés")
+            RunJournal.app("partial build set aside: \(name), \(byteText(freed)) freed")
             done(line)
         }
     }

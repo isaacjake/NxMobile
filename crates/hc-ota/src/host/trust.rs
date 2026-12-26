@@ -100,11 +100,11 @@ impl Publisher {
 fn name_problem(name: &str) -> Option<&'static str> {
     let t = name.trim();
     if t.is_empty() {
-        Some("donne un nom à cet éditeur")
+        Some("give this publisher a name")
     } else if t.chars().count() > MAX_NAME {
-        Some("le nom de l'éditeur est trop long (60 caractères au plus)")
+        Some("the publisher's name is too long (60 characters at most)")
     } else if t.chars().any(|c| c.is_control()) {
-        Some("le nom de l'éditeur contient un caractère de contrôle")
+        Some("the publisher's name contains a control character")
     } else {
         None
     }
@@ -213,26 +213,28 @@ impl TrustList {
         }
         if self.publishers.len() >= MAX_PUBLISHERS {
             return Err(format!(
-                "{MAX_PUBLISHERS} éditeurs au plus : retires-en un avant d'en ajouter"
+                "{MAX_PUBLISHERS} publishers at most: remove one before adding another"
             ));
         }
         let t: String = key_or_fingerprint.split_whitespace().collect();
         let (fp, key) = if t.to_ascii_lowercase().starts_with(PREFIX) {
             let fp = parse_fingerprint(&t).ok_or_else(|| {
-                "empreinte refusée : il faut l'empreinte entière (« ed25519: » puis 64 hexadécimaux), pas une forme abrégée — `hc-ota-host fingerprint <clé>` l'affiche".to_string()
+                "fingerprint refused: the full fingerprint is needed (“ed25519:” then 64 hexadecimal digits), not a shortened form — `hc-ota-host fingerprint <key>` shows it".to_string()
             })?;
             (fp, String::new())
         } else {
             let k = unhex32(&t)
-                .ok_or_else(|| "ni une clé publique (64 hexadécimaux) ni une empreinte entière (« ed25519: » puis 64 hexadécimaux)".to_string())?;
+                .ok_or_else(|| "neither a public key (64 hexadecimal digits) nor a full fingerprint (“ed25519:” then 64 hexadecimal digits)".to_string())?;
             if !is_valid_public_key(&k) {
-                return Err("ce n'est pas une clé publique Ed25519 valable (point invalide ou d'ordre faible)".into());
+                return Err(
+                    "this is not a valid Ed25519 public key (invalid or low-order point)".into(),
+                );
             }
             (fingerprint(&k), hex_lower(&k))
         };
         if let Some(p) = self.find(&fp) {
             return Err(format!(
-                "cet éditeur est déjà de confiance, sous le nom « {} »",
+                "this publisher is already trusted, under the name “{}”",
                 p.name
             ));
         }
@@ -295,7 +297,7 @@ mod tests {
         assert!(
             l.add("Encore", &fingerprint(&k), 8)
                 .unwrap_err()
-                .contains("déjà de confiance")
+                .contains("already trusted")
         );
         let k2 = key(2);
         let p2 = l.add("CI", &fingerprint(&k2), 9).unwrap();
@@ -305,7 +307,7 @@ mod tests {
         assert!(
             l.add("x", &fingerprint_short(&fingerprint(&key(3))), 1)
                 .unwrap_err()
-                .contains("entière")
+                .contains("full")
         );
         assert!(
             l.add("x", &"00".repeat(32), 1).is_err(),

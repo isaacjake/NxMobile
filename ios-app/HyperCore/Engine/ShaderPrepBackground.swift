@@ -44,13 +44,13 @@ final class ShaderPrepBackground {
 
     private func note(_ line: String) {
         status = line
-        RunJournal.app("préparation des shaders, arrière-plan : \(line)")
+        RunJournal.app("shader preparation, background: \(line)")
     }
 
     /// Asks the system to keep the run going in the background.  Never throws, never blocks the run.
     func begin(title: String) {
         guard #available(iOS 26.0, *) else {
-            note("indisponible avant iOS 26 : la préparation continue tant qu'iOS garde l'app")
+            note("not available before iOS 26: the preparation continues as long as iOS keeps the app")
             return
         }
         guard currentID == nil else { return }
@@ -65,19 +65,19 @@ final class ShaderPrepBackground {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.started(continued, id: id) } }
         }
         guard registered else {
-            note("le système a refusé l'enregistrement de la tâche (identifiant absent d'Info.plist ?)")
+            note("the system refused to register the task (identifier missing from Info.plist?)")
             return
         }
         let request = BGContinuedProcessingTaskRequest(identifier: id, title: title, subtitle: String(localized: "Démarrage"))
         request.strategy = .fail
         currentID = id
         submittedAt = Date()
-        note("tâche \(id) demandée")
+        note("task \(id) requested")
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
             if currentID == id { currentID = nil }
-            note("la préparation ne tourne que si l'app reste ouverte (\((error as NSError).code) : \(error.localizedDescription))")
+            note("the preparation only runs while the app stays open (\((error as NSError).code): \(error.localizedDescription))")
         }
     }
 
@@ -90,7 +90,7 @@ final class ShaderPrepBackground {
         continued.expirationHandler = { [weak self] in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.expired(id: id) } }
         }
-        note("tâche \(id) acceptée par iOS \(Int(Date().timeIntervalSince(submittedAt))) s après sa demande")
+        note("task \(id) accepted by iOS \(Int(Date().timeIntervalSince(submittedAt))) s after its request")
     }
 
     /// Feeds the system's progress UI; called once a second by `ShaderPrep.poll` while a run is under way.
@@ -112,7 +112,7 @@ final class ShaderPrepBackground {
     @available(iOS 26.0, *)
     private func expired(id: String) {
         guard currentID == id else { return }
-        note("iOS a terminé la tâche \(Int(Date().timeIntervalSince(submittedAt))) s après sa demande")
+        note("iOS ended the task \(Int(Date().timeIntervalSince(submittedAt))) s after its request")
         // the pause is asked for first, then the task completed (as the system asks on expiration): completed first, iOS could suspend the process
         // before the workers were told to pause
         onExpire?()

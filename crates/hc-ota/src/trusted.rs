@@ -55,19 +55,19 @@ impl std::fmt::Display for TrustedError {
                 if *without_key == 0 {
                     write!(
                         f,
-                        "aucun éditeur de confiance : ajoute la clé publique de l'éditeur de ce pack (Réglages › Avancé › Moteur › Ajouter une clé) puis réessaie"
+                        "no trusted publisher: add the public key of this pack's publisher (Settings › Advanced › Engine › Add a key), then try again"
                     )
                 } else {
                     write!(
                         f,
-                        "aucun éditeur de confiance n'a de clé enregistrée ({without_key} n'ont que leur empreinte) : ajoute la clé publique entière de l'éditeur de ce pack, puis réessaie"
+                        "no trusted publisher has a stored key ({without_key} only have their fingerprint): add the full public key of this pack's publisher, then try again"
                     )
                 }
             }
             TrustedError::NoTrustedSigner { listed, .. } => {
                 write!(
                     f,
-                    "ce pack n'est signé par aucun de tes {listed} éditeurs de confiance : il vient d'une autre clé, ou il a été altéré. Il n'a pas été lu plus loin et rien n'a été écrit"
+                    "this pack is not signed by any of your {listed} trusted publishers: it comes from another key, or it was altered. It was not read any further and nothing was written"
                 )
             }
             TrustedError::Pack(e) => write!(f, "{e}"),
@@ -127,14 +127,13 @@ pub fn verify_trusted(
     pack: &Path,
     trust: &TrustList,
 ) -> std::result::Result<TrustedPack, TrustedError> {
-    let meta = std::fs::metadata(pack).map_err(|e| {
-        TrustedError::Pack(Error::io(format!("métadonnées de {}", pack.display()), e))
-    })?;
+    let meta = std::fs::metadata(pack)
+        .map_err(|e| TrustedError::Pack(Error::io(format!("metadata of {}", pack.display()), e)))?;
     if meta.len() > MAX_BYTES {
         return Err(TrustedError::Pack(Error::TooLarge { bytes: meta.len() }));
     }
     let bytes = std::fs::read(pack)
-        .map_err(|e| TrustedError::Pack(Error::io(format!("lecture de {}", pack.display()), e)))?;
+        .map_err(|e| TrustedError::Pack(Error::io(format!("reading {}", pack.display()), e)))?;
     verify_trusted_bytes(&bytes, trust)
 }
 

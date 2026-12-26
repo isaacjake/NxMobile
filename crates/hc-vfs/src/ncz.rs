@@ -167,13 +167,13 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Io(e) => write!(f, "lecture: {e}"),
+            Error::Io(e) => write!(f, "reading: {e}"),
             Error::TooShort { what, need, have } => {
-                write!(f, "NCZ: {what} tronqué ({have} octets pour {need})")
+                write!(f, "NCZ: {what} truncated ({have} bytes for {need})")
             }
             Error::Magic { at, got } => write!(
                 f,
-                "NCZ: magie attendue à 0x{at:x}, trouvé {:?}",
+                "NCZ: magic expected at 0x{at:x}, found {:?}",
                 String::from_utf8_lossy(got)
             ),
             Error::Implausible(what) => write!(f, "NCZ: {what}"),
@@ -182,7 +182,7 @@ impl fmt::Display for Error {
             Error::Zstd(what) => write!(f, "NCZ: zstd: {what}"),
             Error::OutOfBounds { offset, len, nca } => write!(
                 f,
-                "NCZ: lecture 0x{offset:x}+0x{len:x} hors de la NCA (0x{nca:x} octets)"
+                "NCZ: read 0x{offset:x}+0x{len:x} outside the NCA (0x{nca:x} bytes)"
             ),
             Error::UntestedNczBlockEnvelope {
                 entry,
@@ -191,15 +191,11 @@ impl fmt::Display for Error {
                 blocks,
             } => write!(
                 f,
-                "NCZ: {entry}: corps NCZBLOCK ({blocks} blocs de {block_size} octets) dans un conteneur \
-                 {envelope} refusé — le flux est prouvé (.nsz -B réel) mais l'enveloppe {envelope} \
-                 n'est pas testée sur un fichier réel : Options::allow_untested_ncz_envelope, ou \
-                 {ALLOW_UNTESTED_NCZBLOCK_ENV}=1, pour forcer"
+                "NCZ: {entry}: NCZBLOCK body ({blocks} blocks of {block_size} bytes) in a {envelope} container refused — the stream is proven (real .nsz -B) but the {envelope} envelope is not tested on a real file: Options::allow_untested_ncz_envelope, or {ALLOW_UNTESTED_NCZBLOCK_ENV}=1, to force it"
             ),
             Error::UnsupportedSectionTable { at, magic } => write!(
                 f,
-                "NCZ: table de sections {magic} à 0x{at:x} : variante connue, non prise en charge \
-                 (seul NCZSECTN est lu)"
+                "NCZ: section table {magic} at 0x{at:x}: known variant, not supported (only NCZSECTN is read)"
             ),
         }
     }
@@ -242,7 +238,7 @@ impl Envelope {
         match self {
             Envelope::Pfs0 => "PFS0 (.nsz)",
             Envelope::Hfs0 => "XCI/HFS0 (.xcz)",
-            Envelope::Standalone => "NCZ seul",
+            Envelope::Standalone => "NCZ alone",
         }
     }
 
@@ -298,11 +294,11 @@ impl Crypto {
 
     pub fn label(self) -> &'static str {
         match self {
-            Crypto::None => "clair",
+            Crypto::None => "clear",
             Crypto::Xts => "AES-XTS",
             Crypto::Ctr => "AES-CTR",
             Crypto::Bktr => "AES-CTR-Ex (BKTR)",
-            Crypto::Other(_) => "inconnu",
+            Crypto::Other(_) => "unknown",
         }
     }
 }
@@ -478,7 +474,7 @@ impl Ncz {
             file,
             base,
             size,
-            &format!("entrée à 0x{base:x}"),
+            &format!("entry at 0x{base:x}"),
             Envelope::Standalone,
             false,
         )
@@ -506,7 +502,7 @@ impl Ncz {
         let need = HEADER_LEN as u64 + 0x10;
         if size < need {
             return Err(Error::TooShort {
-                what: "entrée",
+                what: "entry",
                 need,
                 have: size,
             });
@@ -563,7 +559,7 @@ impl Ncz {
             let (offset, len, crypto) = (u(0), u(8), u(16));
             if offset.checked_add(len).is_none() {
                 return Err(Error::Implausible(format!(
-                    "section {i}: offset + size déborde"
+                    "section {i}: offset + size overflows"
                 )));
             }
             sections.push(Section {
@@ -584,7 +580,7 @@ impl Ncz {
         for s in &spans {
             if s.offset != at {
                 return Err(Error::Spans(format!(
-                    "non contiguës: une section commence à 0x{:x}, 0x{at:x} attendu",
+                    "not contiguous: a section starts at 0x{:x}, 0x{at:x} expected",
                     s.offset
                 )));
             }
@@ -593,14 +589,14 @@ impl Ncz {
         let len = at;
         let stream = len - HEADER_LEN as u64;
         if stream == 0 {
-            return Err(Error::Implausible("aucune donnée après l'en-tête".into()));
+            return Err(Error::Implausible("no data after the header".into()));
         }
 
         let mut b = [0u8; BLOCK_HEADER];
         let body_at = table_end;
         if body_at + 8 > size {
             return Err(Error::TooShort {
-                what: "corps",
+                what: "body",
                 need: body_at + 8,
                 have: size,
             });
@@ -620,35 +616,35 @@ impl Ncz {
                 return Err(Error::Implausible(format!("NCZBLOCK version {version}")));
             }
             if kind != 1 {
-                return Err(Error::Implausible(format!("NCZBLOCK type de bloc {kind}")));
+                return Err(Error::Implausible(format!("NCZBLOCK block type {kind}")));
             }
             if !(MIN_EXP..=MAX_EXP).contains(&exp) {
                 return Err(Error::Implausible(format!(
-                    "NCZBLOCK blocs de 2^{exp} octets"
+                    "NCZBLOCK blocks of 2^{exp} bytes"
                 )));
             }
             let block_size = 1u64 << exp;
             // `n_blk == 0` is only consistent with an empty stream, which the check above already
             // refused; anything else must fit the blocks it declares.
             if blocks == 0 {
-                return Err(Error::Inconsistent("NCZBLOCK sans bloc".into()));
+                return Err(Error::Inconsistent("NCZBLOCK without a block".into()));
             }
             let full = block_size * (blocks as u64 - 1);
             if dsize <= full || dsize > full + block_size {
                 return Err(Error::Inconsistent(format!(
-                    "{blocks} blocs de 2^{exp} ne font pas {dsize} octets"
+                    "{blocks} blocks of 2^{exp} do not make {dsize} bytes"
                 )));
             }
             if dsize != stream {
                 return Err(Error::Inconsistent(format!(
-                    "decompressed_size {dsize} ≠ la somme des sections ({stream})"
+                    "decompressed_size {dsize} ≠ the sum of the sections ({stream})"
                 )));
             }
             let sizes_at = body_at + BLOCK_HEADER as u64;
             let data_at = sizes_at + 4 * blocks as u64;
             if data_at > size {
                 return Err(Error::TooShort {
-                    what: "table des tailles NCZBLOCK",
+                    what: "NCZBLOCK size table",
                     need: data_at,
                     have: size,
                 });
@@ -656,7 +652,7 @@ impl Ncz {
             // Every block holds at least one stored byte, and the table must stay reasonable.
             if data_at + blocks as u64 > size {
                 return Err(Error::TooShort {
-                    what: "blocs NCZBLOCK",
+                    what: "NCZBLOCK blocks",
                     need: data_at + blocks as u64,
                     have: size,
                 });
@@ -664,7 +660,7 @@ impl Ncz {
             let table_bytes = blocks as u64 * std::mem::size_of::<(u32, u64)>() as u64;
             if table_bytes > MAX_BLOCK_TABLE {
                 return Err(Error::Implausible(format!(
-                    "NCZBLOCK: {blocks} blocs ({table_bytes} octets de table)"
+                    "NCZBLOCK: {blocks} blocks ({table_bytes} bytes of table)"
                 )));
             }
             let mut raw = vec![0u8; 4 * blocks as usize];
@@ -680,7 +676,7 @@ impl Ncz {
                 };
                 if n as u64 > want {
                     return Err(Error::Inconsistent(format!(
-                        "bloc {i} de {n} octets pour {want} attendus"
+                        "block {i} of {n} bytes for {want} expected"
                     )));
                 }
                 table.push((n, cursor));
@@ -688,7 +684,7 @@ impl Ncz {
             }
             if data_at + cursor > size {
                 return Err(Error::TooShort {
-                    what: "blocs NCZBLOCK",
+                    what: "NCZBLOCK blocks",
                     need: data_at + cursor,
                     have: size,
                 });
@@ -868,7 +864,7 @@ impl Ncz {
                         .map_err(|e| Error::Zstd(e.to_string()))?;
                     if got as u64 != want {
                         return Err(Error::Zstd(format!(
-                            "bloc {index}: {got} octets décompressés, {want} attendus"
+                            "block {index}: {got} bytes decompressed, {want} expected"
                         )));
                     }
                     out
@@ -926,7 +922,7 @@ impl Ncz {
             // Already decoded once: read back, no restart.
             sp.file
                 .read_exact_at(out, index * SOLID_CHUNK as u64)
-                .map_err(|e| Error::Zstd(format!("relecture du flux déjà décodé: {e}")))?;
+                .map_err(|e| Error::Zstd(format!("rereading the already decoded stream: {e}")))?;
             return Ok(());
         }
         if state.stream.is_some() && state.next > index && !state.spill_tried {
@@ -973,13 +969,13 @@ impl Ncz {
             }
             let dec = state.stream.as_mut().expect("decoder");
             dec.read_exact(&mut scratch[..n])
-                .map_err(|e| Error::Zstd(format!("flux tronqué: {e}")))?;
+                .map_err(|e| Error::Zstd(format!("truncated stream: {e}")))?;
             Self::keep(state, &scratch[..n]);
             state.next += 1;
         }
         let dec = state.stream.as_mut().expect("decoder");
         dec.read_exact(out)
-            .map_err(|e| Error::Zstd(format!("flux tronqué: {e}")))?;
+            .map_err(|e| Error::Zstd(format!("truncated stream: {e}")))?;
         Self::keep(state, out);
         state.next = index + 1;
         if index + 1 == self.chunks(stream) && self.base + self.size == self.file_len {
@@ -990,7 +986,7 @@ impl Ncz {
             let dec = state.stream.as_mut().expect("decoder");
             if dec.read(&mut extra)? != 0 {
                 return Err(Error::Inconsistent(
-                    "le flux zstd continue au-delà des sections".into(),
+                    "the zstd stream continues past the sections".into(),
                 ));
             }
         }
@@ -1351,7 +1347,7 @@ mod tests {
             "{text}"
         );
         assert!(
-            text.contains("XCI/HFS0") && text.contains("enveloppe"),
+            text.contains("XCI/HFS0") && text.contains("envelope"),
             "{text}"
         );
         assert!(text.contains(ALLOW_UNTESTED_NCZBLOCK_ENV), "{text}");
@@ -1398,7 +1394,7 @@ mod tests {
         assert!(matches!(
             Ncz::open_with(&f, lead as u64, short, "e.ncz", Envelope::Hfs0, true),
             Err(Error::TooShort {
-                what: "blocs NCZBLOCK",
+                what: "NCZBLOCK blocks",
                 ..
             })
         ));

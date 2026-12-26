@@ -350,7 +350,7 @@ fn a_pack_whose_signature_does_not_match_its_own_key_or_that_has_no_key_is_refus
     b[48..80].copy_from_slice(&hc_ota::public_key(&throwaway(9)));
     let e = pack::verify_bytes(&b).unwrap_err();
     assert!(matches!(e, Error::Signature { .. }), "{e:?}");
-    assert!(e.to_string().contains("clé d'éditeur"), "{e}");
+    assert!(e.to_string().contains("publisher key"), "{e}");
     // one flipped bit of the key
     let mut b = good.clone();
     b[60] ^= 1;
@@ -385,7 +385,7 @@ fn a_pack_whose_signature_does_not_match_its_own_key_or_that_has_no_key_is_refus
     let mut b = good.clone();
     b[48..80].fill(0);
     let e = pack::verify_bytes(&b).unwrap_err();
-    assert!(e.to_string().contains("sans clé d'éditeur"), "{e}");
+    assert!(e.to_string().contains("publisher key"), "{e}");
     // a weak key (the identity point) does not verify anything
     let mut b = good.clone();
     b[48..80].fill(0);
@@ -406,7 +406,7 @@ fn the_previous_format_without_a_publisher_key_is_refused_by_name() {
     let e = pack::verify_bytes(&b).unwrap_err();
     let text = e.to_string();
     assert!(
-        text.contains("IBHOST01") && text.contains("sans clé d'éditeur") && text.contains("refusé"),
+        text.contains("IBHOST01") && text.contains("publisher key") && text.contains("refused"),
         "{text}"
     );
     // through the store: refused before the question, nothing written
@@ -544,7 +544,7 @@ fn a_chain_that_differs_from_the_apps_needs_an_app_update() {
             app: CHAIN.into()
         }
     );
-    assert!(err.to_string().contains("mise à jour de l'app"), "{err}");
+    assert!(err.to_string().contains("app update"), "{err}");
 }
 
 #[test]
@@ -720,7 +720,7 @@ fn nothing_is_written_when_the_gate_or_the_pack_refuses() {
         busy: None,
     });
     assert!(matches!(r, Err(HostError::Untrusted(_))), "{r:?}");
-    assert!(r.unwrap_err().to_string().contains("éditeur inconnu"));
+    assert!(r.unwrap_err().to_string().contains("unknown publisher"));
     assert!(signer.calls.borrow().is_empty());
     assert!(!w.docs.join("engine").exists());
     // a pack whose key was tampered with: the signature
@@ -749,7 +749,7 @@ fn without_a_certificate_the_install_is_refused_and_leaves_nothing() {
     let w = World::new("nocert");
     let (p, _) = w.pack_of(1);
     let signer = FakeSigner::refusing(
-        "aucun certificat dans le Keychain de cette app : importe ton .p12 (Réglages › Avancé › Certificat)",
+        "no certificate in this app's Keychain: import your .p12 (Settings › Advanced › Certificate)",
     );
     let r = w.install_with(&p, &signer, true, 5);
     let e = r.unwrap_err();
@@ -808,7 +808,7 @@ fn an_install_signs_the_slot_activates_it_as_pending_and_keeps_the_bundled_host(
         .install_with(&p, &signer, true, 101)
         .unwrap_err()
         .to_string();
-    assert!(again.contains("déjà"), "{again}");
+    assert!(again.contains("already"), "{again}");
     // the resolved path is the slot's, the framework identity moves with it
     let r = st.resolve(&app(), &trust(), 200);
     assert_eq!(r.path.as_deref(), Some(file.as_path()));
@@ -940,7 +940,7 @@ fn a_manual_switch_goes_to_an_older_version_and_back() {
     assert!(
         events
             .iter()
-            .any(|t| t.contains("activé (choix de l'utilisateur)")),
+            .any(|t| t.contains("activated (user's choice)")),
         "{events:?}"
     );
 }
@@ -961,7 +961,7 @@ fn an_older_version_that_no_longer_matches_the_app_is_shown_but_refused() {
         assert!(!e.usable, "{id}");
         let why = e.disabled_reason.as_deref().unwrap();
         assert!(
-            why.contains("mise à jour de l'app") && why.contains(OTHER_CHAIN),
+            why.contains("app update") && why.contains(OTHER_CHAIN),
             "{why}"
         );
     }
@@ -1148,19 +1148,19 @@ fn two_abnormal_ends_in_a_row_roll_back_to_the_previous_confirmed_host() {
         (rb.from.as_str(), rb.to.as_str(), rb.kind.as_str()),
         (b.as_str(), a.as_str(), "crash")
     );
-    assert!(rb.reason.contains("2 fins anormales"), "{}", rb.reason);
+    assert!(rb.reason.contains("2 abnormal ends"), "{}", rb.reason);
     let st = w.store();
     assert_eq!(st.active(), a);
     let e = w.entry(&b);
     assert_eq!((e.status.as_str(), e.usable), ("rolled_back", true));
-    assert!(e.status_reason.contains("fins anormales"));
+    assert!(e.status_reason.contains("abnormal ends"));
     // it is recorded in the history the card shows
     let view = st.view(&app(), &trust());
     assert_eq!(view.last_rollback.as_ref().unwrap().to, a);
     assert!(
         view.events
             .iter()
-            .any(|ev| ev.text.contains("retour arrière automatique")),
+            .any(|ev| ev.text.contains("automatic rollback")),
         "{:?}",
         view.events
     );
@@ -1197,7 +1197,7 @@ fn a_clean_end_between_two_abnormal_ones_resets_the_count() {
         .map(|e| e.text)
         .collect();
     assert!(
-        events.iter().any(|t| t.contains("fin anormale")),
+        events.iter().any(|t| t.contains("abnormal end")),
         "{events:?}"
     );
 }
@@ -1233,7 +1233,7 @@ fn a_host_that_cannot_even_load_is_rolled_back_at_once() {
     let r = w.store().reconcile(-1, &app(), &trust(), 210);
     let rb = r.rollback.expect("one failed load is enough");
     assert_eq!(rb.to, a);
-    assert!(rb.reason.contains("démarrer"), "{}", rb.reason);
+    assert!(rb.reason.contains("start"), "{}", rb.reason);
     // a boot that returned is a clean end whatever the verdict says
     let c = w.install(3, 300);
     w.boot_marker(&c, Some("returned"));
@@ -1272,7 +1272,7 @@ fn inconclusive_endings_and_the_bundled_host_change_nothing() {
     );
     // a marker naming a host that is not in the history any more
     let r = w.launch(&"f".repeat(64), 4, 140);
-    assert!(r.rollback.is_none() && r.note.contains("n'est plus"));
+    assert!(r.rollback.is_none() && r.note.contains("no longer"));
 }
 
 #[test]
@@ -1299,7 +1299,7 @@ fn a_damaged_or_missing_slot_file_sends_the_launch_back_to_a_good_host() {
     );
     let rb = r.fell_back.unwrap();
     assert_eq!(rb.kind, "corrupt");
-    assert!(rb.reason.contains("empreinte"), "{}", rb.reason);
+    assert!(rb.reason.contains("fingerprint"), "{}", rb.reason);
     assert_eq!(w.entry(&b).status, "rolled_back");
     // the confirmed one disappears too: the bundled host
     fs::remove_file(st.host_path(&a)).unwrap();
@@ -1535,7 +1535,7 @@ fn the_cli_packs_the_real_host_with_a_key_from_the_environment_and_verifies_it()
         .output()
         .unwrap();
     assert!(!v.status.success());
-    assert!(String::from_utf8_lossy(&v.stderr).contains("mise à jour de l'app"));
+    assert!(String::from_utf8_lossy(&v.stderr).contains("app update"));
     // an expected publisher that is not the signer's
     let other = hex_lower(&hc_ota::public_key(&throwaway(5)));
     let v = Command::new(bin())
@@ -1726,7 +1726,7 @@ fn several_publishers_a_second_unknown_one_still_asks_with_a_warning_to_show() {
         "the warning: you already trust someone else, this is NOT them"
     );
     assert!(
-        matches!(w.install_by(&pb, &t, 20), Err(HostError::Untrusted(m)) if m.contains("éditeur inconnu"))
+        matches!(w.install_by(&pb, &t, 20), Err(HostError::Untrusted(m)) if m.contains("unknown publisher"))
     );
     assert!(!w.ids().contains(&sha_b));
     // no: nothing changes; yes: both publishers are trusted and both hosts are installed
@@ -1783,7 +1783,7 @@ fn a_removed_publishers_hosts_stay_listed_but_cannot_be_activated_until_trusted_
         eb.disabled_reason
             .as_deref()
             .unwrap()
-            .contains("n'est pas (ou plus) de confiance"),
+            .contains("is not (or no longer) trusted"),
         "{:?}",
         eb.disabled_reason
     );
@@ -1805,7 +1805,7 @@ fn a_removed_publishers_hosts_stay_listed_but_cannot_be_activated_until_trusted_
         .activate(&sha_b, &app(), &without_b, 220, None)
         .unwrap_err();
     assert!(
-        matches!(e, HostError::Untrusted(_)) && e.to_string().contains("de confiance"),
+        matches!(e, HostError::Untrusted(_)) && e.to_string().contains("trusted"),
         "{e}"
     );
     assert_eq!(st.active(), sha_a);
@@ -1868,7 +1868,7 @@ fn a_host_kept_without_a_publisher_cannot_be_used() {
         .store()
         .activate(&a, &app(), &trust(), 300, None)
         .unwrap_err();
-    assert!(e.to_string().contains("inconnu"), "{e}");
+    assert!(e.to_string().contains("unknown"), "{e}");
     assert_eq!(
         w.store().resolve(&app(), &trust(), 301).path,
         None,

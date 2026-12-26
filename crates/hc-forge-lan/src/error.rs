@@ -66,7 +66,7 @@ impl fmt::Display for Error {
                 crate::hex(expected),
                 crate::hex(got)
             ),
-            Error::Cancelled => write!(f, "téléchargement annulé"),
+            Error::Cancelled => write!(f, "download canceled"),
             Error::AuthenticationFailed(m) => write!(f, "authentication failed: {m}"),
             Error::LockedOut => write!(f, "pairing locked out after too many failed attempts"),
         }

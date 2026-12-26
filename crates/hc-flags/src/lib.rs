@@ -104,37 +104,37 @@ pub const DISCARDED: &[(u32, &str, &str)] = &[
     (
         FUNC_CONST_FOLDING,
         "HYPER_EXP_FUNC_CONST_FOLDING",
-        "aucun commutateur moteur : le moteur ne replie pas l'état de pipeline dans des constantes de fonction Metal",
+        "no engine switch: the engine does not fold pipeline state into Metal function constants",
     ),
     (
         UMA_ZERO_COPY_64K,
         "HYPER_EXP_UMA_ZERO_COPY_64K",
-        "aucun commutateur moteur : pas de chemin bytesNoCopy + quarantaine MTLSharedEvent dans l'hôte",
+        "no engine switch: the host has no bytesNoCopy + MTLSharedEvent quarantine path",
     ),
     (
         VM_REMAP_16K_ONLY,
         "HYPER_EXP_VM_REMAP_16K_ONLY",
-        "aucun commutateur moteur : le remappage mémoire de l'invité est géré par l'hôte",
+        "no engine switch: guest memory remapping is handled by the host",
     ),
     (
         BYPASS_NEURAL_UPSCALE,
         "HYPER_EXP_BYPASS_NEURAL_UPSCALE",
-        "chemin inatteignable : DM_UPSCALER ne vaut que dans un hôte construit avec les clés d'upscaler du jeu (DM_GAME_UPSCALER_N), et l'hôte générique de l'app est construit sans",
+        "unreachable path: DM_UPSCALER only applies in a host built with the game's upscaler keys (DM_GAME_UPSCALER_N), and the app's generic host is built without them",
     ),
     (
         MTL_BINDLESS_TIER2,
         "HYPER_EXP_MTL_BINDLESS_TIER2",
-        "coût de cache : deux profils de 76 000 shaders pour aucun gain tant que les bindings discrets tiennent",
+        "cache cost: two profiles of 76,000 shaders for no gain as long as discrete bindings hold",
     ),
     (
         NV2MSL_COMPILER,
         "HYPER_EXP_NV2MSL_COMPILER",
-        "aucun décodeur hc-nv2msl dans le dépôt : la traduction passe par le pont NativeAOT + SPIRV-Cross",
+        "no hc-nv2msl decoder in the repository: translation goes through the NativeAOT bridge + SPIRV-Cross",
     ),
     (
         INDIRECT_CMD_BUFFER,
         "HYPER_EXP_INDIRECT_CMD_BUFFER",
-        "MTLDrawIndexedPrimitivesIndirectArguments couvre déjà les draws NVN, pour 30 à 50 % de temps PSO en plus",
+        "MTLDrawIndexedPrimitivesIndirectArguments already covers NVN draws, for 30 to 50% more PSO time",
     ),
 ];
 

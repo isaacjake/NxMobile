@@ -14,12 +14,12 @@ struct HyperCoreApp: App {
         // Documents/env.txt, read and `setenv`-ed here and nowhere later: every switch it carries is
         // consumed when the host initialises, and `logAccelerators` below is already an FFI call --
         // anything after it would be too late for the engine and a lie in the UI.
-        EnvFile.apply(reason: "lancement")
+        EnvFile.apply(reason: "launch")
         // One line in the log: which experimental flag drives which engine switch (and which flags
         // have none).  No game needed, so a simulator launch shows docs/ENGINE-ACCEL.md's table live.
         Engine.logAccelerators()
         // DirectArchive: the keys the in-place RomFS mounts decrypt with, before any build or boot.
-        Engine.loadDirectKeys(reason: "lancement")
+        Engine.loadDirectKeys(reason: "launch")
         // The game the IPA carries (SlotGames/): copied into Documents/games/ once, never over a
         // title id that is already there.  Before the library scans, so it appears on first paint.
         SlotGames.install()
@@ -46,7 +46,7 @@ struct HyperCoreApp: App {
         _ = Engine.documents.path.withCString { d in
             HostSurfaceProbe.appVersion.withCString { a in DeviceCompat.hardwareModel().withCString { m in ibuilder_set_journal_context(d, a, m) } }
         }
-        // An exported game opens in landscape unless its « Ouvrir en paysage » row is off; the app itself never asks (App/DefaultOrientation.swift).
+        // An exported game opens in landscape when its « Ouvrir en paysage » row is on (off by default); the app itself never asks (App/DefaultOrientation.swift).
         DefaultOrientation.install()
         // Trim DirectArchive cache under memory pressure so Jetsam doesn't kill an active session.
         NotificationCenter.default.addObserver(

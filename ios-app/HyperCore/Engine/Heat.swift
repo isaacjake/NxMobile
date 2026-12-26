@@ -102,7 +102,7 @@ final class HeatGate: ObservableObject {
     func gate(_ what: String, _ action: @escaping () -> Void) {
         guard BuildHeat.shouldAsk(BuildHeat.state) else { action(); return }
         ask = Ask(what: what, action: action)
-        RunJournal.app("chaleur : l'iPhone est chaud (état \(BuildHeat.state)), « \(what) » demande avant de démarrer")
+        RunJournal.app("heat: the iPhone is hot (state \(BuildHeat.state)), “\(what)” asks before starting")
     }
 
     func startAnyway() {
@@ -110,7 +110,7 @@ final class HeatGate: ObservableObject {
         ask = nil
         waiters.removeAll { $0.what.caseInsensitiveCompare(a.what) == .orderedSame }
         if waiters.isEmpty { unwatch() }
-        RunJournal.app("chaleur : « \(a.what) » démarre quand même")
+        RunJournal.app("heat: “\(a.what)” starts anyway")
         a.action()
     }
 
@@ -125,7 +125,7 @@ final class HeatGate: ObservableObject {
         if BuildHeat.coolEnough(BuildHeat.state) { action(); return }
         thermal = BuildHeat.state
         waiters.append(Waiter(what: what, action: action, cancelled: cancelled))
-        RunJournal.app("chaleur : « \(what) » attend que l'iPhone refroidisse (il démarre tout seul à tiède ou nominal)")
+        RunJournal.app("heat: “\(what)” waits for the iPhone to cool down (it starts by itself at warm or nominal)")
         watch()
     }
 
@@ -134,7 +134,7 @@ final class HeatGate: ObservableObject {
         waiters = []
         unwatch()
         gone.forEach { $0.cancelled?() }
-        RunJournal.app("chaleur : attente annulée")
+        RunJournal.app("heat: wait canceled")
     }
 
     private func watch() {
@@ -160,7 +160,7 @@ final class HeatGate: ObservableObject {
         let ready = waiters
         waiters = []
         unwatch()
-        RunJournal.app("chaleur : refroidi, démarrage")
+        RunJournal.app("heat: cooled down, starting")
         ready.forEach { $0.action() }
     }
 }

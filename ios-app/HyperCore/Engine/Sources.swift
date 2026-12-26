@@ -531,7 +531,7 @@ final class SourceStore: ObservableObject {
             lastFailedFile = nil
             lastFailure = String(localized: "Le Trousseau a refusé le mot de passe ou la clé (code \(stored)) : il reste en mémoire jusqu'à la fermeture de l'app, et n'est écrit nulle part ; saisis-le à nouveau au prochain lancement.")
             showFailureAlert = true
-            RunJournal.app("NAS : Trousseau refusé (code \(stored))")
+            RunJournal.app("NAS: Keychain refused (code \(stored))")
         }
         sources.append(GameSource(id: id, kind: .sftp, name: name.isEmpty ? cfg.host : name, location: cfg.label, sftp: cfg))
         save()
@@ -553,7 +553,7 @@ final class SourceStore: ObservableObject {
                 lastFailedFile = nil
                 lastFailure = String(localized: "Le Trousseau a refusé le mot de passe ou la clé (code \(stored)) : il reste en mémoire jusqu'à la fermeture de l'app, et n'est écrit nulle part ; saisis-le à nouveau au prochain lancement.")
                 showFailureAlert = true
-                RunJournal.app("NAS : Trousseau refusé (code \(stored))")
+                RunJournal.app("NAS: Keychain refused (code \(stored))")
             }
         }
         sources[i].name = name.isEmpty ? cfg.host : name
@@ -1328,7 +1328,7 @@ extension SourceStore {
         let root = URL(fileURLWithPath: folder, relativeTo: Engine.documents)
         var out = "sources selftest: \(root.path)\n"
         let scan = FolderScan.scan(root, sourceId: "selftest")
-        out += "scan: \(scan.files.count) fichier(s)" + (scan.note.map { " · \($0)" } ?? "") + "\n"
+        out += "scan: \(scan.files.count) file(s)" + (scan.note.map { " · \($0)" } ?? "") + "\n"
         for f in scan.files {
             out += "  \(f.remote)  \(f.size) B  titleId=\(f.titleId ?? "-")\n"
             let dest = Engine.gamesDir.appendingPathComponent(f.name)
@@ -1336,7 +1336,7 @@ extension SourceStore {
                 let how = try GameImport.place(src: root.appendingPathComponent(f.remote), dest: dest, expected: f.size, cancel: CancelFlag()) { _, _ in }
                 let n = (try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? -1
                 out += "    -> \(how), \(n) B in games/\n"
-            } catch { out += "    -> ERREUR \(error.localizedDescription)\n" }
+            } catch { out += "    -> ERROR \(error.localizedDescription)\n" }
         }
         let diag = Engine.documents.appendingPathComponent(".diag", isDirectory: true)
         try? FileManager.default.createDirectory(at: diag, withIntermediateDirectories: true)

@@ -227,7 +227,7 @@ fn plan_then_adhoc_ipa_with_callbacks() {
         "{plan}"
     );
     assert!(
-        plan.contains("warning: le jeu n'est pas dans l'IPA : placez games/Grizzy.nsp"),
+        plan.contains("warning: the game is not in the IPA: put games/Grizzy.nsp"),
         "{plan}"
     );
     assert!(
@@ -259,10 +259,10 @@ fn plan_then_adhoc_ipa_with_callbacks() {
     let log = log.lock().unwrap();
     assert!(
         log.iter()
-            .any(|l| l.contains("signé ad hoc, sans certificat")),
+            .any(|l| l.contains("signed ad hoc, without a certificate")),
         "{log:?}"
     );
-    assert!(log.iter().any(|l| l.contains("terminé")), "{log:?}");
+    assert!(log.iter().any(|l| l.contains("finished")), "{log:?}");
     let prog = prog.lock().unwrap();
     assert!(
         prog.iter().any(|(p, _)| p == "signature")
@@ -322,7 +322,8 @@ fn identity_without_a_certificate_fails_with_the_reason_and_leaves_nothing() {
     );
     let why = text(&buf);
     assert!(
-        why.contains("aucun certificat dans le Keychain") && why.contains("Réglages › Certificat"),
+        why.contains("no certificate in this app's Keychain")
+            && why.contains("Settings › Certificate"),
         "{why}"
     );
     assert!(!f.out.exists() || std::fs::read_dir(&f.out).unwrap().count() == 0);
@@ -332,7 +333,7 @@ fn identity_without_a_certificate_fails_with_the_reason_and_leaves_nothing() {
         unsafe { ibuilder_export_ipa(&o, buf.as_mut_ptr(), 8192) },
         -4
     );
-    assert!(text(&buf).contains("signeur"), "{}", text(&buf));
+    assert!(text(&buf).contains("signer"), "{}", text(&buf));
 }
 
 #[test]
@@ -357,7 +358,7 @@ fn bad_arguments_and_room() {
         unsafe { ibuilder_export_ipa(&o, buf.as_mut_ptr(), 512) },
         -4
     );
-    assert!(text(&buf).contains("espace insuffisant"), "{}", text(&buf));
+    assert!(text(&buf).contains("not enough space"), "{}", text(&buf));
 }
 
 unsafe extern "C" fn cancel_on_signature(
@@ -384,7 +385,7 @@ fn cancel_from_a_callback_ends_the_export() {
         unsafe { ibuilder_export_ipa(&o, buf.as_mut_ptr(), 512) },
         -4
     );
-    assert!(text(&buf).contains("annulé"), "{}", text(&buf));
+    assert!(text(&buf).contains("canceled"), "{}", text(&buf));
     assert!(
         std::fs::read_dir(&f.out).unwrap().count() == 0,
         "nothing left behind"
@@ -416,12 +417,12 @@ fn cancel_persists_across_full_image_and_ipa_until_reset() {
         )
     };
     assert_eq!(rc_full, -4);
-    assert!(text(&buf).contains("annulé"), "{}", text(&buf));
+    assert!(text(&buf).contains("canceled"), "{}", text(&buf));
 
     // And it must still be active when ibuilder_export_ipa is entered next.
     let rc_ipa = unsafe { ibuilder_export_ipa(&o, buf.as_mut_ptr(), 512) };
     assert_eq!(rc_ipa, -4);
-    assert!(text(&buf).contains("annulé"), "{}", text(&buf));
+    assert!(text(&buf).contains("canceled"), "{}", text(&buf));
     assert!(!f.out.exists() || std::fs::read_dir(&f.out).unwrap().count() == 0);
 
     // Explicit session reset allows the next export to succeed.
@@ -673,7 +674,7 @@ fn cancel_during_c_signer_ends_export_as_cancelled() {
     assert_eq!(rc, -4);
     let why = text(&buf);
     assert!(
-        why.contains("export annulé") && !why.contains("le signeur a refusé"),
+        why.contains("export canceled") && !why.contains("the signer refused"),
         "expected clean cancel message, got: {why}"
     );
     assert!(

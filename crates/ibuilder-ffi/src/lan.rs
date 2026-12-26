@@ -89,8 +89,8 @@ impl Drop for CancelBridge {
     }
 }
 
-const LIST_CANCELLED: &str = "liste réseau local annulée";
-const DOWNLOAD_CANCELLED: &str = "téléchargement réseau local annulé";
+const LIST_CANCELLED: &str = "local network list canceled";
+const DOWNLOAD_CANCELLED: &str = "local network download canceled";
 
 /// The C code of a LAN failure, with `ibuilder_last_error()` set: [`E_CANCELLED`] for [`hc_forge_lan::Error::Cancelled`] (the client already told a cancel's own
 /// transport failures from real ones), [`E_IO`] with the reason otherwise.
@@ -101,7 +101,7 @@ fn lan_error(addr: &str, cancelled: &str, e: hc_forge_lan::Error) -> c_int {
             E_CANCELLED
         }
         e => {
-            set_error(format!("réseau local {addr}: {e}"));
+            set_error(format!("local network {addr}: {e}"));
             E_IO
         }
     }

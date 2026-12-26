@@ -98,7 +98,7 @@ pub struct Header {
 pub fn read_header(bytes: &[u8]) -> Result<Header> {
     if bytes.len() < HEADER {
         return Err(Error::Truncated {
-            what: "pack: en-tête".to_string(),
+            what: "pack: header".to_string(),
             need: HEADER as u64,
             have: bytes.len() as u64,
         });
@@ -117,31 +117,31 @@ pub fn read_header(bytes: &[u8]) -> Result<Header> {
         });
     }
     if u32_at(bytes, FLAGS_OFF) != 0 {
-        return Err(Error::bad("pack: flags inconnus (champ doit être nul)"));
+        return Err(Error::bad("pack: unknown flags (field must be zero)"));
     }
     let stored = u32_at(bytes, HEADER_CRC_OFF);
     let computed = hc_core::crc32(&bytes[..HEADER_CRC_OFF]);
     if stored != computed {
         return Err(Error::Checksum {
-            what: "pack: en-tête".to_string(),
+            what: "pack: header".to_string(),
             expected: computed,
             stored,
         });
     }
     if u32_at(bytes, RESERVED_OFF) != 0 {
-        return Err(Error::bad("pack: champ réservé de l'en-tête non nul"));
+        return Err(Error::bad("pack: reserved header field is not zero"));
     }
     let total = u64_at(bytes, TOTAL_OFF);
     if total > bytes.len() as u64 {
         return Err(Error::Truncated {
-            what: "pack: taille annoncée".to_string(),
+            what: "pack: declared size".to_string(),
             need: total,
             have: bytes.len() as u64,
         });
     }
     if total < bytes.len() as u64 {
         return Err(Error::bad(format!(
-            "pack: {} octets après la fin annoncée ({total})",
+            "pack: {} bytes after the declared end ({total})",
             bytes.len() as u64 - total
         )));
     }
@@ -151,20 +151,20 @@ pub fn read_header(bytes: &[u8]) -> Result<Header> {
     let manifest_len = u32_at(bytes, MANIFEST_LEN_OFF);
     if manifest_len == 0 || manifest_len > MAX_MANIFEST {
         return Err(Error::bad(format!(
-            "pack: manifest_len {manifest_len} hors de 1..={MAX_MANIFEST}"
+            "pack: manifest_len {manifest_len} outside 1..={MAX_MANIFEST}"
         )));
     }
     let count = u32_at(bytes, COUNT_OFF);
     if count as usize > MAX_PROFILES {
         return Err(Error::bad(format!(
-            "pack: {count} profils, refusé (max {MAX_PROFILES})"
+            "pack: {count} profiles, refused (max {MAX_PROFILES})"
         )));
     }
     let index_len = u32_at(bytes, INDEX_LEN_OFF);
     let structural = HEADER as u64 + manifest_len as u64 + index_len as u64;
     if structural > total {
         return Err(Error::Truncated {
-            what: "pack: en-tête + manifeste + index".to_string(),
+            what: "pack: header + manifest + index".to_string(),
             need: structural,
             have: total,
         });
@@ -184,7 +184,7 @@ pub fn embedded_signature(bytes: &[u8]) -> Result<[u8; 64]> {
     let mut sig = [0u8; 64];
     sig.copy_from_slice(&bytes[SIG_OFF..SIG_OFF + SIG_LEN]);
     if sig.iter().all(|&b| b == 0) {
-        return Err(Error::sig("absente du pack (64 zéros)"));
+        return Err(Error::sig("missing from the pack (64 zeros)"));
     }
     Ok(sig)
 }
@@ -199,7 +199,7 @@ pub fn manifest_slice(bytes: &[u8]) -> Result<&[u8]> {
     let computed = hc_core::crc32(manifest);
     if computed != h.manifest_crc {
         return Err(Error::Checksum {
-            what: "pack: manifeste".to_string(),
+            what: "pack: manifest".to_string(),
             expected: computed,
             stored: h.manifest_crc,
         });
@@ -215,7 +215,7 @@ pub fn manifest_slice(bytes: &[u8]) -> Result<&[u8]> {
 pub fn assemble(manifest: &Manifest, blobs: &[Vec<u8>], sig: &[u8; 64]) -> Result<Vec<u8>> {
     if manifest.profiles.len() != blobs.len() {
         return Err(Error::bad(format!(
-            "assemblage: {} profils mais {} blobs",
+            "assembly: {} profiles but {} blobs",
             manifest.profiles.len(),
             blobs.len()
         )));
@@ -238,7 +238,7 @@ pub fn assemble(manifest: &Manifest, blobs: &[Vec<u8>], sig: &[u8; 64]) -> Resul
     let manifest_bytes = manifest.to_json()?;
     if manifest_bytes.len() > MAX_MANIFEST as usize {
         return Err(Error::bad(format!(
-            "assemblage: manifeste de {} octets (> {MAX_MANIFEST})",
+            "assembly: manifest of {} bytes (> {MAX_MANIFEST})",
             manifest_bytes.len()
         )));
     }
@@ -306,7 +306,7 @@ fn parse_index(bytes: &[u8], count: u32) -> Result<Vec<IndexEntry<'_>>> {
     for i in 0..count as usize {
         if at + 2 + ENTRY_TAIL > bytes.len() {
             return Err(Error::Truncated {
-                what: format!("pack: index (entrée #{i})"),
+                what: format!("pack: index (entry #{i})"),
                 need: (at + 2 + ENTRY_TAIL) as u64,
                 have: bytes.len() as u64,
             });
@@ -315,13 +315,13 @@ fn parse_index(bytes: &[u8], count: u32) -> Result<Vec<IndexEntry<'_>>> {
         at += 2;
         if name_len == 0 || at + name_len + ENTRY_TAIL > bytes.len() {
             return Err(Error::Truncated {
-                what: format!("pack: index (nom de l'entrée #{i})"),
+                what: format!("pack: index (name of entry #{i})"),
                 need: (at + name_len + ENTRY_TAIL) as u64,
                 have: bytes.len() as u64,
             });
         }
         let path = std::str::from_utf8(&bytes[at..at + name_len])
-            .map_err(|_| Error::bad(format!("pack: chemin de l'entrée #{i} non UTF-8")))?;
+            .map_err(|_| Error::bad(format!("pack: path of entry #{i} is not UTF-8")))?;
         at += name_len;
         let offset = u64_at(bytes, at);
         let size = u64_at(bytes, at + 8);
@@ -330,7 +330,7 @@ fn parse_index(bytes: &[u8], count: u32) -> Result<Vec<IndexEntry<'_>>> {
         let crc = u32_at(bytes, at + 48);
         if u32_at(bytes, at + 52) != 0 {
             return Err(Error::bad(format!(
-                "pack: entrée #{i} ({path:?}) champ réservé non nul"
+                "pack: entry #{i} ({path:?}) reserved field is not zero"
             )));
         }
         at += ENTRY_TAIL;
@@ -344,7 +344,7 @@ fn parse_index(bytes: &[u8], count: u32) -> Result<Vec<IndexEntry<'_>>> {
     }
     if at != bytes.len() {
         return Err(Error::bad(format!(
-            "pack: index de {} octets, {at} consommés",
+            "pack: index of {} bytes, {at} consumed",
             bytes.len()
         )));
     }
@@ -363,7 +363,7 @@ pub fn verify_bytes(bytes: &[u8], pubkey: &[u8; 32]) -> Result<Manifest> {
     let mut manifest = Manifest::from_json(manifest_bytes)?;
     if header.count as usize != manifest.profiles.len() {
         return Err(Error::ManifestMismatch(format!(
-            "en-tête annonce {} profils, manifeste {}",
+            "header declares {} profiles, manifest {}",
             header.count,
             manifest.profiles.len()
         )));
@@ -376,31 +376,31 @@ pub fn verify_bytes(bytes: &[u8], pubkey: &[u8; 32]) -> Result<Manifest> {
     for (i, (entry, indexed)) in manifest.profiles.iter_mut().zip(&entries).enumerate() {
         if entry.path != indexed.path {
             return Err(Error::ManifestMismatch(format!(
-                "profil #{i}: index {:?}, manifeste {:?}",
+                "profile #{i}: index {:?}, manifest {:?}",
                 indexed.path, entry.path
             )));
         }
         if entry.size != indexed.size {
             return Err(Error::ManifestMismatch(format!(
-                "profil {:?}: index {} octets, manifeste {}",
+                "profile {:?}: index {} bytes, manifest {}",
                 entry.path, indexed.size, entry.size
             )));
         }
         if crate::hex::unhex32(&entry.sha256) != Some(indexed.sha256) {
             return Err(Error::ManifestMismatch(format!(
-                "profil {:?}: SHA-256 de l'index différent du manifeste",
+                "profile {:?}: the index SHA-256 differs from the manifest",
                 entry.path
             )));
         }
         if indexed.offset != pos {
             return Err(Error::ManifestMismatch(format!(
-                "profil {:?}: offset {:#x}, attendu {pos:#x} (blobs contigus)",
+                "profile {:?}: offset {:#x}, expected {pos:#x} (contiguous blobs)",
                 entry.path, indexed.offset
             )));
         }
         if indexed.size == 0 || indexed.size > MAX_PROFILE_BYTES {
             return Err(Error::bad(format!(
-                "profil {:?}: taille d'index {} hors de 1..={MAX_PROFILE_BYTES}",
+                "profile {:?}: index size {} outside 1..={MAX_PROFILE_BYTES}",
                 entry.path, indexed.size
             )));
         }
@@ -410,7 +410,7 @@ pub fn verify_bytes(bytes: &[u8], pubkey: &[u8; 32]) -> Result<Manifest> {
             .filter(|end| *end <= header.total)
             .ok_or_else(|| {
                 Error::bad(format!(
-                    "profil {:?}: hors du fichier (offset {:#x}, taille {})",
+                    "profile {:?}: outside the file (offset {:#x}, size {})",
                     entry.path, indexed.offset, indexed.size
                 ))
             })?;
@@ -436,7 +436,7 @@ pub fn verify_bytes(bytes: &[u8], pubkey: &[u8; 32]) -> Result<Manifest> {
     }
     if pos != header.total {
         return Err(Error::bad(format!(
-            "pack: {} octets entre le dernier blob et la fin annoncée",
+            "pack: {} bytes between the last blob and the declared end",
             header.total - pos
         )));
     }
@@ -449,12 +449,12 @@ pub fn verify_bytes(bytes: &[u8], pubkey: &[u8; 32]) -> Result<Manifest> {
 /// entre la vérification et l'installation des mêmes octets.
 pub fn verify(pack: &Path, pubkey: &[u8; 32]) -> Result<Manifest> {
     let meta = std::fs::metadata(pack)
-        .map_err(|e| Error::io(format!("métadonnées de {}", pack.display()), e))?;
+        .map_err(|e| Error::io(format!("metadata of {}", pack.display()), e))?;
     if meta.len() > MAX_BYTES {
         return Err(Error::TooLarge { bytes: meta.len() });
     }
     let bytes =
-        std::fs::read(pack).map_err(|e| Error::io(format!("lecture de {}", pack.display()), e))?;
+        std::fs::read(pack).map_err(|e| Error::io(format!("reading {}", pack.display()), e))?;
     if bytes.len() as u64 > MAX_BYTES {
         return Err(Error::TooLarge {
             bytes: bytes.len() as u64,

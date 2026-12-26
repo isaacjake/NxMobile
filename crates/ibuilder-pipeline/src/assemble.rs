@@ -219,12 +219,12 @@ pub fn reassemble_from_flat(
     let missing = flat_missing(flat, modules);
     if modules.is_empty() || !missing.is_empty() {
         return Err(PipelineError::failed(format!(
-            "réassemblage impossible : {} ne contient pas tous les modules du jeu ({}) -- reconstruis le jeu",
+            "cannot reassemble: {} does not contain all the game's modules ({}) -- rebuild the game",
             flat.display(),
             if modules.is_empty() {
-                "aucun module".to_string()
+                "no modules".to_string()
             } else {
-                format!("manquent {missing:?}")
+                format!("missing {missing:?}")
             }
         )));
     }

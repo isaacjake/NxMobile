@@ -63,7 +63,7 @@ final class FlagDoctor: ObservableObject {
     private static func loadSession() -> FlagDoctorSession? {
         guard let data = try? Data(contentsOf: sessionURL) else { return nil }
         guard let s = FlagDoctorSession.decode(data) else {
-            RunJournal.app("médecin automatique : session.json illisible, ignorée")
+            RunJournal.app("automatic doctor: session.json cannot be read, ignored")
             return nil
         }
         return s
@@ -85,7 +85,7 @@ final class FlagDoctor: ObservableObject {
             try data.write(to: Self.sessionURL, options: .atomic)
             return true
         } catch {
-            RunJournal.app("médecin automatique : session.json n'a pas pu être écrit (\(error.localizedDescription))")
+            RunJournal.app("automatic doctor: session.json could not be written (\(error.localizedDescription))")
             return false
         }
     }
@@ -104,7 +104,7 @@ final class FlagDoctor: ObservableObject {
             try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
             try KnownFlagFixes.serialize(all).write(to: Self.knowledgeURL, atomically: true, encoding: .utf8)
         } catch {
-            RunJournal.app("médecin automatique : known-fixes.tsv n'a pas pu être écrit (\(error.localizedDescription))")
+            RunJournal.app("automatic doctor: known-fixes.tsv could not be written (\(error.localizedDescription))")
         }
     }
 
@@ -177,9 +177,9 @@ final class FlagDoctor: ObservableObject {
         if s.settingsDirty {
             if write(mask: FlagDoctorLogic.fullMask(s.candidates.count), s) {
                 s.settingsDirty = false
-                RunJournal.app("médecin automatique : réglages d'origine remis (\(s.titleID))")
+                RunJournal.app("automatic doctor: original settings restored (\(s.titleID))")
             } else {
-                RunJournal.app("médecin automatique : les réglages d'origine n'ont pas pu être remis (\(s.titleID)), nouvel essai au prochain lancement")
+                RunJournal.app("automatic doctor: the original settings could not be restored (\(s.titleID)), trying again at the next launch")
             }
         }
         if s.configPatched, Self.patchConfig(seconds: s.configOriginalBootSeconds) {
@@ -283,7 +283,7 @@ final class FlagDoctor: ObservableObject {
         s.trials.append(FlagTrialRecord(mask: p.mask, outcome: outcome, seconds: seconds))
         s.pending = nil
         if case .finished(let c) = s.step { s.conclusion = c }
-        RunJournal.app("médecin automatique : essai \(s.trials.count) (\(Self.maskText(p.mask, s))) -> \(outcome.rawValue)\(s.conclusion.map { " · fin : \($0)" } ?? "")")
+        RunJournal.app("automatic doctor: trial \(s.trials.count) (\(Self.maskText(p.mask, s))) -> \(outcome.rawValue)\(s.conclusion.map { " · fin : \($0)" } ?? "")")
     }
 
     // MARK: ChainRunner's hooks
@@ -304,9 +304,9 @@ final class FlagDoctor: ObservableObject {
             s.runsUsed += 1
             persist(s)
             if !Self.patchConfig(seconds: s.targetSeconds) {
-                RunJournal.app("médecin automatique : la limite de temps n'a pas pu être écrite dans gameapp.config")
+                RunJournal.app("automatic doctor: the time limit could not be written to gameapp.config")
             }
-            RunJournal.app("médecin automatique : essai \(s.runsUsed)/\(s.maxRuns) de \(s.titleID) (\(Self.maskText(p.mask, s))), limite \(s.targetSeconds) s")
+            RunJournal.app("automatic doctor: trial \(s.runsUsed)/\(s.maxRuns) of \(s.titleID) (\(Self.maskText(p.mask, s))), limit \(s.targetSeconds) s")
         } else if s.configPatched {
             // a limit left by a test that is not this boot's: never on a normal play (the settings are left as they are)
             if Self.patchConfig(seconds: s.configOriginalBootSeconds) { s.configPatched = false }
@@ -325,7 +325,7 @@ final class FlagDoctor: ObservableObject {
             s.withdrawUnrunTrial()
             restore(&s)
             persist(s)
-            RunJournal.app("médecin automatique : démarrage refusé avant le jeu, l'essai n'est pas compté (\(s.titleID))")
+            RunJournal.app("automatic doctor: start refused before the game, the trial does not count (\(s.titleID))")
             return
         }
         Task { @MainActor in
@@ -400,7 +400,7 @@ final class FlagDoctor: ObservableObject {
         dismissed.insert(dismissKey(r))
         if launchCrash == r { launchCrash = nil }
         persist(s)
-        RunJournal.app("médecin automatique : recherche commencée pour \(r.titleID) — \(offer.candidates.map(\.id).joined(separator: ", ")) — signature \(r.signature.key) (\(r.signature.text))")
+        RunJournal.app("automatic doctor: search started for \(r.titleID) — \(offer.candidates.map(\.id).joined(separator: ", ")) — signature \(r.signature.key) (\(r.signature.text))")
     }
 
     /// Writes the next test's settings (the session first).  false: nothing to test, or the settings could not be written (then put back).
@@ -447,7 +447,7 @@ final class FlagDoctor: ObservableObject {
             return String(localized: "Les réglages d'origine n'ont pas pu être remis : ils le seront au prochain lancement.")
         }
         persist(nil)
-        RunJournal.app("médecin automatique : recherche arrêtée (\(s.titleID))")
+        RunJournal.app("automatic doctor: search stopped (\(s.titleID))")
         return String(localized: "Recherche arrêtée : tes réglages d'origine sont remis.")
     }
 
@@ -463,7 +463,7 @@ final class FlagDoctor: ObservableObject {
         let off = FlagDoctorLogic.members(FlagDoctorLogic.fullMask(s.candidates.count) & ~keep, of: s.candidates)
         remember(signature: s.signature, turnOff: off, titleID: s.titleID)
         persist(nil)
-        RunJournal.app("médecin automatique : correctif appliqué à \(s.titleID) — désactivé : \(off.map(\.id).joined(separator: ", "))")
+        RunJournal.app("automatic doctor: fix applied to \(s.titleID) — disabled: \(off.map(\.id).joined(separator: ", "))")
         return (String(localized: "Réglage appliqué : ce jeu tourne désormais sans \(Self.list(off)). Si ce plantage revient, ce correctif sera proposé tout de suite."), true)
     }
 
@@ -490,7 +490,7 @@ final class FlagDoctor: ObservableObject {
         remember(signature: offer.report.signature, turnOff: offer.known, titleID: titleID)
         dismissed.insert(dismissKey(offer.report))
         revision += 1
-        RunJournal.app("médecin automatique : correctif connu appliqué à \(titleID) — désactivé : \(offer.known.map(\.id).joined(separator: ", "))")
+        RunJournal.app("automatic doctor: known fix applied to \(titleID) — disabled: \(offer.known.map(\.id).joined(separator: ", "))")
         return (String(localized: "Correctif appliqué : ce jeu tourne désormais sans \(Self.list(offer.known))."), true)
     }
 

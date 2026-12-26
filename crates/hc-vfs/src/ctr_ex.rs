@@ -113,30 +113,27 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::TooShort { need, got } => write!(f, "CTR-Ex: {got} octets, {need} requis"),
+            Error::TooShort { need, got } => write!(f, "CTR-Ex: {got} bytes, {need} required"),
             Error::BadMagic(m) => write!(
                 f,
-                "CTR-Ex: magie {:?}, \"BKTR\" attendu",
+                "CTR-Ex: magic {:?}, \"BKTR\" expected",
                 String::from_utf8_lossy(m)
             ),
             Error::Version(v) => write!(f, "CTR-Ex: version de table {v}"),
-            Error::EntryCount(n) => write!(f, "CTR-Ex: {n} entrées, refusé"),
-            Error::SetCount { got, want } => write!(f, "CTR-Ex: {got} nœuds, {want} attendus"),
-            Error::Node { index, want } => write!(f, "CTR-Ex: nœud {index}, {want} attendu"),
+            Error::EntryCount(n) => write!(f, "CTR-Ex: {n} entries, refused"),
+            Error::SetCount { got, want } => write!(f, "CTR-Ex: {got} nodes, {want} expected"),
+            Error::Node { index, want } => write!(f, "CTR-Ex: node {index}, {want} expected"),
             Error::EntryCountMismatch { got, want } => {
-                write!(f, "CTR-Ex: {got} entrées lues, {want} annoncées")
+                write!(f, "CTR-Ex: {got} entries read, {want} declared")
             }
-            Error::NotAscending { index } => write!(f, "CTR-Ex: entrée {index} non croissante"),
-            Error::Unaligned(o) => write!(f, "CTR-Ex: offset 0x{o:x} non aligné sur 16"),
-            Error::BadEncryption(b) => write!(f, "CTR-Ex: octet de chiffrement {b}"),
-            Error::BadSource(w) => write!(
-                f,
-                "CTR-Ex: source indirecte {w} (0 = base, 1 = mise à jour)"
-            ),
+            Error::NotAscending { index } => write!(f, "CTR-Ex: entry {index} is not increasing"),
+            Error::Unaligned(o) => write!(f, "CTR-Ex: offset 0x{o:x} not aligned to 16"),
+            Error::BadEncryption(b) => write!(f, "CTR-Ex: encryption byte {b}"),
+            Error::BadSource(w) => write!(f, "CTR-Ex: indirect source {w} (0 = base, 1 = update)"),
             Error::OutOfRange { offset, end } => {
                 write!(
                     f,
-                    "CTR-Ex: offset 0x{offset:x} hors de la section (fin 0x{end:x})"
+                    "CTR-Ex: offset 0x{offset:x} outside the section (end 0x{end:x})"
                 )
             }
         }

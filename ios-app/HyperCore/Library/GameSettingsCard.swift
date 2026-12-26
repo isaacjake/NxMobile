@@ -147,7 +147,7 @@ enum GameSettingsFile {
         let v = String(cap)
         guard accepts(key: "fps", value: v), value(id, "fps") != v else { return }
         set(id, "fps", v)
-        RunJournal.app("auto : cadence \(v) i/s au prochain lancement (p95 GPU des 60 premières secondes)")
+        RunJournal.app("auto: \(v) fps at the next launch (GPU p95 of the first 60 seconds)")
     }
 
     /// « Auto »: the session's heat moves the 3D size one notch for the next launch, only where the build honours the render scale.
@@ -159,7 +159,7 @@ enum GameSettingsFile {
                                                      nominalSeconds: session.nominalSeconds, honoured: honoured) else { return }
         let v = AutoTuneLogic.scaleRowValue(next)
         if v == "auto" { remove(id, keys: ["render_scale"]) } else { set(id, "render_scale", v) }
-        RunJournal.app("auto : taille 3D \(v) au prochain lancement (pic thermique \(session.thermalPeak), \(session.nominalSeconds) s au frais)")
+        RunJournal.app("auto: 3D size \(v) at the next launch (thermal peak \(session.thermalPeak), \(session.nominalSeconds) s cool)")
     }
 
     /// The builds whose render-scale stub takes a size above 100 % (`SUPERSAMPLE_GAMES` of settings.rs, engine 0606-0608): Tears of the Kingdom, Breath of the Wild 1.9.0,
@@ -887,7 +887,7 @@ struct GameSettingsCard: View {
     @AppStorage("hold_start_quit") private var holdStartQuit = true
     /// an exported app starts its game by itself when it opens (PlayerRoot, once per app start): off unless the player turns it on
     @AppStorage("auto_launch") private var autoLaunch = false
-    /// an exported app opens in landscape (App/DefaultOrientation.swift, once per app start): on unless the player turns it off
+    /// an exported app opens in landscape (App/DefaultOrientation.swift, once per app start): off unless the player turns it on
     @AppStorage(DefaultOrientation.key) private var openLandscape = DefaultOrientation.fallback
 
     private func row(_ label: LocalizedStringKey, caption: LocalizedStringKey? = nil, key: String, fallback: String,

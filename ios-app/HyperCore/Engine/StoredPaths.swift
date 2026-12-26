@@ -94,7 +94,7 @@ enum StoredPaths {
         }
         guard !changed.isEmpty else { return 0 }
         try? out.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
-        RunJournal.app("gameapp.config : l'app a été réinstallée ou mise à jour, \(changed.count) chemin(s) suivent le conteneur actuel (\(changed.joined(separator: ", ")))")
+        RunJournal.app("gameapp.config: the app was reinstalled or updated, \(changed.count) path(s) follow the current container (\(changed.joined(separator: ", ")))")
         return changed.count
     }
 }

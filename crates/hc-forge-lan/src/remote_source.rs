@@ -180,10 +180,10 @@ impl RemoteImage {
                     Err(_) => Err(std::io::Error::new(
                         e.kind(),
                         format!(
-                            "lecture distante à 0x{off:x}+0x{:x} : {e}{}",
+                            "remote read at 0x{off:x}+0x{:x}: {e}{}",
                             buf.len(),
                             if timed_out {
-                                " (échéance dépassée)"
+                                " (deadline exceeded)"
                             } else {
                                 ""
                             }
@@ -198,7 +198,7 @@ impl RemoteImage {
         let Some(p) = self.cfg.fallback.as_ref() else {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
-                "pas d'image de repli",
+                "no fallback image",
             ));
         };
         let mut f = File::open(p)?;
@@ -214,7 +214,7 @@ impl RemoteImage {
         if done == 0 {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::UnexpectedEof,
-                format!("{} ne couvre pas 0x{off:x}", p.display()),
+                format!("{} does not cover 0x{off:x}", p.display()),
             ));
         }
         Ok(done)

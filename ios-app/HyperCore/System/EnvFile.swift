@@ -75,28 +75,28 @@ enum EnvFile {
     ///
     /// Returns what was applied, so callers (the settings screen, a selftest) need not re-read.
     @discardableResult
-    static func apply(reason: String = "lancement") -> [Assignment] {
+    static func apply(reason: String = "launch") -> [Assignment] {
         let parsed = read()
         if parsed.isEmpty {
             let exists = FileManager.default.fileExists(atPath: url.path)
-            NSLog("[env] env.txt: 0 clé(s) posées (%@)", exists ? "fichier sans affectation" : "fichier absent")
-            writeTrace(parsed, reason: reason, note: exists ? "fichier sans affectation" : "fichier absent")
+            NSLog("[env] env.txt: 0 key(s) set (%@)", exists ? "file without assignments" : "file missing")
+            writeTrace(parsed, reason: reason, note: exists ? "file without assignments" : "file missing")
             return []
         }
         let assignments = parsed.filter { isAllowed($0.name) }
         let refused = parsed.filter { !isAllowed($0.name) }
         for a in assignments { setenv(a.name, a.value, 1) }
-        NSLog("[env] env.txt: %d clé(s) posées (%d refusée(s) hors DM_/MTL_)", assignments.count, refused.count)
+        NSLog("[env] env.txt: %d key(s) set (%d refused outside DM_/MTL_)", assignments.count, refused.count)
         for a in assignments { NSLog("[env]   %@", describe(a)) }
-        for a in refused { NSLog("[env]   refusée : %@", a.name) }
-        writeTrace(assignments, reason: reason, note: refused.isEmpty ? nil : "\(refused.count) hors DM_/MTL_ ignorée(s)")
+        for a in refused { NSLog("[env]   refused: %@", a.name) }
+        writeTrace(assignments, reason: reason, note: refused.isEmpty ? nil : "\(refused.count) outside DM_/MTL_ ignored")
         return assignments
     }
 
     /// `NAME=value`, the value masked for a name that looks like a secret and truncated otherwise:
     /// the log proves the key was read without turning into a place secrets leak from.
     static func describe(_ a: Assignment) -> String {
-        if isSensitive(a.name) { return "\(a.name)=*** (\(a.value.count) octets)" }
+        if isSensitive(a.name) { return "\(a.name)=*** (\(a.value.count) bytes)" }
         let shown = a.value.count > 40 ? String(a.value.prefix(40)) + "…" : a.value
         return "\(a.name)=\(shown)"
     }
@@ -150,10 +150,10 @@ enum EnvFile {
         do {
             try memorylessProtocolText.write(to: url, atomically: true, encoding: .utf8)
         } catch {
-            NSLog("[env] protocole memoryless : écriture impossible (%@)", error.localizedDescription)
+            NSLog("[env] memoryless protocol: could not write (%@)", error.localizedDescription)
             return false
         }
-        NSLog("[env] protocole memoryless écrit dans Documents/env.txt (appliqué au prochain lancement)")
+        NSLog("[env] memoryless protocol written to Documents/env.txt (applied at the next launch)")
         return true
     }
 
@@ -165,7 +165,7 @@ enum EnvFile {
         if fm.fileExists(atPath: url.path) {
             do { try fm.removeItem(at: url) } catch { ok = false }
         }
-        NSLog("[env] env.txt effacé")
+        NSLog("[env] env.txt deleted")
         return ok
     }
 
@@ -177,7 +177,7 @@ enum EnvFile {
     private static func writeTrace(_ assignments: [Assignment], reason: String, note: String?) {
         let diag = Engine.documents.appendingPathComponent(".diag", isDirectory: true)
         try? FileManager.default.createDirectory(at: diag, withIntermediateDirectories: true)
-        var lines = ["# \(reason) · \(assignments.count) clé(s) posées" + (note.map { " · \($0)" } ?? "")]
+        var lines = ["# \(reason) · \(assignments.count) key(s) set" + (note.map { " · \($0)" } ?? "")]
         lines.append(Engine.cwdReport)
         lines.append(contentsOf: assignments.map(describe))
         let text = lines.joined(separator: "\n") + "\n"

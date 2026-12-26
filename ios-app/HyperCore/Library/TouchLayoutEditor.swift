@@ -283,7 +283,7 @@ struct TouchLayoutEditor: View {
             try FileManager.default.createDirectory(at: gameFile.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: gameFile, options: .atomic)
             let changed = layout.sets.flatMap { $0 }.filter { !$0.isDefault }.count
-            RunJournal.app("disposition tactile : \(changed) groupe(s) modifié(s), opacité \(Int(layout.opacity * 100)) %\(asDefault ? ", pour tous les jeux" : "")")
+            RunJournal.app("touch layout: \(changed) group(s) changed, opacity \(Int(layout.opacity * 100))%\(asDefault ? ", for all games" : "")")
             dismiss()
         } catch {
             self.error = String(localized: "Non enregistré : \(error.localizedDescription)")

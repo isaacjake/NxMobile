@@ -16,17 +16,17 @@ use crate::manifest::{Manifest, PROFILE_FILE, ProfileEntry, read_profile_meta};
 /// `title` par défaut: la ligne `name` du premier profil, sinon `"profils OTA"`.
 pub fn manifest_from_dir(dir: &Path, title: Option<&str>, version: u32) -> Result<Manifest> {
     if version == 0 {
-        return Err(Error::bad("version de pack 0 (la révision commence à 1)"));
+        return Err(Error::bad("pack version 0 (the revision starts at 1)"));
     }
     if !dir.is_dir() {
         return Err(Error::bad(format!(
-            "{} n'est pas un dossier de profils",
+            "{} is not a profiles folder",
             dir.display()
         )));
     }
     let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
     let mut subdirs: Vec<std::path::PathBuf> = fs::read_dir(dir)
-        .map_err(|e| Error::io(format!("lecture de {}", dir.display()), e))?
+        .map_err(|e| Error::io(format!("reading {}", dir.display()), e))?
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.is_dir())
@@ -48,7 +48,7 @@ pub fn manifest_from_dir(dir: &Path, title: Option<&str>, version: u32) -> Resul
     }
     if files.is_empty() {
         return Err(Error::bad(format!(
-            "aucun {PROFILE_FILE} dans {} (attendu <TitleID>/{PROFILE_FILE})",
+            "no {PROFILE_FILE} in {} (expected <TitleID>/{PROFILE_FILE})",
             dir.display()
         )));
     }
@@ -57,11 +57,11 @@ pub fn manifest_from_dir(dir: &Path, title: Option<&str>, version: u32) -> Resul
     let mut first_name: Option<String> = None;
     for (dir_name, path) in files {
         let bytes =
-            fs::read(&path).map_err(|e| Error::io(format!("lecture de {}", path.display()), e))?;
+            fs::read(&path).map_err(|e| Error::io(format!("reading {}", path.display()), e))?;
         let meta = read_profile_meta(&bytes)?;
         if !dir_name.is_empty() && dir_name.to_ascii_uppercase() != meta.title_id {
             return Err(Error::bad(format!(
-                "{}: dossier {dir_name:?} mais title_id {:?} — renommer le dossier",
+                "{}: folder {dir_name:?} but title_id {:?} — rename the folder",
                 path.display(),
                 meta.title_id
             )));
@@ -76,7 +76,7 @@ pub fn manifest_from_dir(dir: &Path, title: Option<&str>, version: u32) -> Resul
     let title = title
         .map(str::to_string)
         .or(first_name)
-        .unwrap_or_else(|| "profils OTA".to_string());
+        .unwrap_or_else(|| "OTA profiles".to_string());
     let manifest = Manifest::new(title, version, profiles);
     manifest.validate()?;
     manifest.check_loaded_bytes()?;

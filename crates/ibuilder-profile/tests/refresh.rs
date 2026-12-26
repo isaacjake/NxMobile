@@ -717,7 +717,7 @@ fn off_means_no_request_and_no_trace() {
 
 #[test]
 fn a_game_upstream_does_not_have_is_said_not_asked_about() {
-    let w = newer_seed_world("absent");
+    let w = newer_seed_world("missing");
     w.bundle("0100DDDD00000000", "game.tsv", "name\tLocal only\n");
     let rep = w.pass(&["0100DDDD00000000"], T0, false);
     assert_eq!(

@@ -54,7 +54,7 @@ final class GamesFolder: ObservableObject {
         try? fm.createDirectory(at: url, withIntermediateDirectories: true)
         let placeholder = url.appendingPathComponent(".placeholder")
         if !fm.fileExists(atPath: placeholder.path) {
-            try? Data("dépose ici un .nup / .nsp / .xci / .nsz : il apparaîtra dans la Bibliothèque, sans copie et sans sélecteur.\n".utf8)
+            try? Data("drop a .nup / .nsp / .xci / .nsz here: it will appear in the Library, with no copy and no picker.\n".utf8)
                 .write(to: placeholder)
         }
         adoptLegacyFolder()
@@ -118,7 +118,7 @@ final class GamesFolder: ObservableObject {
         if remaining.isEmpty {
             try? fm.removeItem(at: legacy)
         } else {
-            RunJournal.app("migration Documents/Jeux incomplète (\(remaining.count) élément(s) restant(s)) : dossier conservé")
+            RunJournal.app("incomplete Documents/Jeux migration (\(remaining.count) item(s) left): folder kept")
         }
     }
 
@@ -326,18 +326,18 @@ final class GamesFolder: ObservableObject {
             if (name as NSString).pathExtension.lowercased() == "ncz" {
                 preparingNotice = made
             }
-            PickerLog.shared.add("import préparé : \(name) -> \(made) (source retirée)")
-            RunJournal.app("import préparé : \(name) -> \(made)")
+            PickerLog.shared.add("import prepared: \(name) -> \(made) (source removed)")
+            RunJournal.app("import prepared: \(name) -> \(made)")
             scan()
         case .failure(.cancelled):
             if let srcKey { skippedSources.insert(srcKey) }
-            PickerLog.shared.add("import interrompu : \(name)")
+            PickerLog.shared.add("import interrupted: \(name)")
         case .failure(.failed(let why)):
             // not in `skippedSources`: unpack/repack leave the folder as it was, so `looked` already stops a loop, and a
             // first volume tried before the missing one arrived must be retried once the folder changes
             preparingFailure = "\(name) : \(why)"
-            PickerLog.shared.add("import impossible : \(name) : \(why)")
-            RunJournal.app("import impossible : \(name) : \(why)")
+            PickerLog.shared.add("could not import: \(name): \(why)")
+            RunJournal.app("could not import: \(name): \(why)")
         }
     }
 
@@ -451,7 +451,7 @@ enum TemporaryImportCleanup {
             }
         }
         if freed > 0 {
-            RunJournal.app("nettoyage au lancement : \(fileByteText(Int64(freed))) rendus (tmp/import, Inbox, tmp, games/.part)")
+            RunJournal.app("cleanup at launch: \(fileByteText(Int64(freed))) freed (tmp/import, Inbox, tmp, games/.part)")
         }
         return freed
     }
@@ -467,7 +467,7 @@ enum TemporaryImportCleanup {
             try fm.moveItem(at: url, to: dest)
             return dest
         } catch {
-            PickerLog.shared.add("adoption impossible : \(error.localizedDescription)")
+            PickerLog.shared.add("could not adopt: \(error.localizedDescription)")
             return nil
         }
     }
@@ -482,7 +482,7 @@ enum TemporaryImportCleanup {
             try fm.moveItem(at: url, to: dest)
             return dest
         } catch {
-            PickerLog.shared.add("déplacement vers Games impossible : \(error.localizedDescription)")
+            PickerLog.shared.add("could not move to Games: \(error.localizedDescription)")
             return nil
         }
     }

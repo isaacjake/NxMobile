@@ -63,7 +63,7 @@ final class BackgroundBuild {
     /// Sets the on-screen `status` (localized) and journals the French line (logs stay French).
     private func note(_ ui: String, log: String) {
         status = ui
-        RunJournal.app("arrière-plan : \(log)")
+        RunJournal.app("background: \(log)")
     }
 
     static var available: Bool {
@@ -107,7 +107,7 @@ final class BackgroundBuild {
             continued.progress.completedUnitCount = 0
             continued.updateTitle(String(localized: "Build de \(title)"), subtitle: String(localized: "Démarrage"))
             status = String(localized: "acceptée par iOS : la progression est sur l'écran verrouillé")
-            RunJournal.app("arrière-plan : tâche \(id) réutilisée pour \(title)")
+            RunJournal.app("background: task \(id) reused for \(title)")
             tick()
             return
         }
@@ -134,7 +134,7 @@ final class BackgroundBuild {
         state.submitted(id: id, now: now)
         submittedAt = Date()
         status = String(localized: "demandée au système")
-        RunJournal.app("arrière-plan : tâche \(id) demandée")
+        RunJournal.app("background: task \(id) requested")
         do {
             try BGTaskScheduler.shared.submit(request)
         } catch {
@@ -156,7 +156,7 @@ final class BackgroundBuild {
         }
         let s = Int(Date().timeIntervalSince(submittedAt))
         status = String(localized: "acceptée par iOS : la progression est sur l'écran verrouillé")
-        RunJournal.app("arrière-plan : tâche \(id) acceptée et démarrée par iOS \(s) s après sa demande")
+        RunJournal.app("background: task \(id) accepted and started by iOS \(s) s after its request")
         heartbeat?.invalidate()
         heartbeat = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -232,7 +232,7 @@ final class BackgroundBuild {
             heartbeat?.invalidate(); heartbeat = nil
             _ = ibuilder_request_stop(Int32(IBUILDER_STOP_PAUSE))
             status = String(localized: "iOS a terminé la tâche : le build se met en pause après le shader en cours")
-            RunJournal.app("arrière-plan : iOS a expiré la tâche \(id) \(after) s après sa demande (\(snap?.text ?? "")) : pause demandée, rien n'est jeté")
+            RunJournal.app("background: iOS expired the task \(id) \(after) s after its request (\(snap?.text ?? "")): pause requested, nothing is discarded")
             if let expiredTask {
                 expiredTask.expirationHandler = nil
                 pendingExpiredTask = expiredTask
@@ -244,13 +244,13 @@ final class BackgroundBuild {
         case .continueInForegroundCompleteNow:
             // app is already open in foreground: iOS ends only the background task, never pause a foreground build (and keep heartbeat for live notifications)
             status = String(localized: "iOS a terminé la tâche : le build continue tant qu'iOS garde l'app")
-            RunJournal.app("arrière-plan : iOS a expiré la tâche \(id) \(after) s après sa demande (\(snap?.text ?? "")) alors que l'app est au premier plan : le build continue")
+            RunJournal.app("background: iOS expired the task \(id) \(after) s after its request (\(snap?.text ?? "")) while the app is in the foreground: the build continues")
             expiredTask?.expirationHandler = nil
             expiredTask?.setTaskCompleted(success: false)
         case .continueUnpausableCompleteNow:
             heartbeat?.invalidate(); heartbeat = nil
             status = String(localized: "iOS a terminé la tâche : le build continue tant qu'iOS garde l'app")
-            RunJournal.app("arrière-plan : iOS a expiré la tâche \(id) \(after) s après sa demande (\(snap?.text ?? "")) : cette étape ne peut pas s'arrêter, le build continue")
+            RunJournal.app("background: iOS expired the task \(id) \(after) s after its request (\(snap?.text ?? "")): this step cannot stop, the build continues")
             expiredTask?.expirationHandler = nil
             expiredTask?.setTaskCompleted(success: false)
         }
@@ -289,13 +289,13 @@ final class BackgroundBuild {
         case .none:
             return
         case .deferResumeUntilEnd:
-            RunJournal.app("arrière-plan : de retour dans l'app pendant la pause demandée par iOS : reprise automatique dès l'arrêt propre")
+            RunJournal.app("background: back in the app during the pause requested by iOS: automatic resume as soon as it stops cleanly")
             status = String(localized: "de retour dans l'app : reprise automatique…")
         case .resumeNow:
             if let observer { NotificationCenter.default.removeObserver(observer); self.observer = nil }
             let resume = resumeHandler
             resumeHandler = nil
-            RunJournal.app("arrière-plan : de retour dans l'app après pause iOS : reprise automatique")
+            RunJournal.app("background: back in the app after an iOS pause: automatic resume")
             status = String(localized: "de retour dans l'app : reprise automatique")
             resume?()
         }

@@ -89,36 +89,36 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::Timeout(what) => write!(f, "délai dépassé ({what})"),
+            Error::Timeout(what) => write!(f, "timed out ({what})"),
             Error::HostKeyChanged { seen, pinned } => write!(
                 f,
-                "le serveur montre une autre clé que celle enregistrée ({seen}, enregistrée : {pinned}) : rien n'a été envoyé. Si la NAS a été réinstallée, oublie sa clé dans les réglages de la source et reconnecte-toi."
+                "the server shows a different key from the stored one ({seen}, stored: {pinned}): nothing was sent. If the NAS was reinstalled, forget its key in the source's settings and connect again."
             ),
-            Error::HostKeyUnsupported => f.write_str(
-                "la clé du serveur est d'un type non pris en charge (certificat d'hôte)",
-            ),
-            Error::AuthFailed => f.write_str("identifiants refusés par le serveur"),
-            Error::BadKey(m) => write!(f, "clé privée illisible : {m}"),
+            Error::HostKeyUnsupported => {
+                f.write_str("the server key is of an unsupported type (host certificate)")
+            }
+            Error::AuthFailed => f.write_str("credentials refused by the server"),
+            Error::BadKey(m) => write!(f, "unreadable private key: {m}"),
             Error::Ssh(m) => write!(f, "SSH : {m}"),
             Error::Sftp(m) => write!(f, "SFTP : {m}"),
-            Error::Io(m) => write!(f, "fichier : {m}"),
-            Error::Cancelled => f.write_str("annulé"),
+            Error::Io(m) => write!(f, "file: {m}"),
+            Error::Cancelled => f.write_str("canceled"),
             Error::Permission(p) => write!(
                 f,
-                "écriture refusée par le serveur ({p}) : le dossier est-il en lecture seule, ou ton compte n'a-t-il pas le droit d'y écrire ?"
+                "write refused by the server ({p}): is the folder read-only, or does your account lack permission to write there?"
             ),
             Error::NoSpace {
                 need,
                 free: Some(free),
             } => write!(
                 f,
-                "pas assez de place sur la NAS : il faut encore {need} octets, {free} libres"
+                "not enough space on the NAS: {need} more bytes are needed, {free} free"
             ),
             Error::NoSpace { need, free: None } => write!(
                 f,
-                "la NAS a refusé l'écriture (disque plein ou quota atteint ?) : il fallait encore {need} octets"
+                "the NAS refused the write (disk full or quota reached?): {need} more bytes were needed"
             ),
-            Error::Budget(b) => write!(f, "plus de {b} octets à lire : abandonné"),
+            Error::Budget(b) => write!(f, "more than {b} bytes to read: abandoned"),
             Error::Bad(m) => f.write_str(m),
         }
     }
@@ -244,7 +244,7 @@ fn config() -> Arc<client::Config> {
 
 fn check_target(host: &str, port: u16) -> Result<()> {
     if host.trim().is_empty() || port == 0 {
-        return Err(Error::Bad("hôte ou port manquant".into()));
+        return Err(Error::Bad("host or port missing".into()));
     }
     Ok(())
 }
@@ -269,7 +269,7 @@ async fn open(
     .await;
     let shown = seen.lock().ok().and_then(|s| s.clone());
     match attempt {
-        Err(_) => Err(Error::Timeout("connexion")),
+        Err(_) => Err(Error::Timeout("connection")),
         Ok(Ok(h)) => Ok((h, shown)),
         Ok(Err(e)) => match (&shown, pinned) {
             (Some(s), Some(p)) if !read_only && s.fingerprint != p => Err(Error::HostKeyChanged {
@@ -329,7 +329,7 @@ async fn session_with(
 ) -> Result<(Handle<Pin>, SftpSession)> {
     if login.pinned.is_empty() {
         return Err(Error::Bad(
-            "la clé du serveur n'est pas enregistrée : vérifie le serveur d'abord".into(),
+            "the server key is not stored: check the server first".into(),
         ));
     }
     let (mut h, _) = open(login.host, login.port, Some(login.pinned), false).await?;
@@ -338,11 +338,11 @@ async fn session_with(
         .map_err(|_| Error::Timeout("authentification"))??;
     let channel = tokio::time::timeout(STEP_TIMEOUT, h.channel_open_session())
         .await
-        .map_err(|_| Error::Timeout("canal SSH"))?
+        .map_err(|_| Error::Timeout("SSH channel"))?
         .map_err(ssh_err)?;
     tokio::time::timeout(STEP_TIMEOUT, channel.request_subsystem(true, "sftp"))
         .await
-        .map_err(|_| Error::Timeout("sous-système SFTP"))?
+        .map_err(|_| Error::Timeout("SFTP subsystem"))?
         .map_err(ssh_err)?;
     let sftp = tokio::time::timeout(
         STEP_TIMEOUT,
@@ -385,10 +385,10 @@ pub fn list(login: &Login<'_>, folder: &str) -> Result<(Vec<Entry>, String, Opti
         let (h, sftp) = session(login).await?;
         let root = tokio::time::timeout(STEP_TIMEOUT, sftp.canonicalize(if folder.trim().is_empty() { "." } else { folder.trim() }))
             .await
-            .map_err(|_| Error::Timeout("dossier"))?
+            .map_err(|_| Error::Timeout("folder"))?
             .map_err(sftp_err)?;
         let mut out = Vec::new();
-        let top = tokio::time::timeout(STEP_TIMEOUT, sftp.read_dir(root.as_str())).await.map_err(|_| Error::Timeout("liste"))?.map_err(sftp_err)?;
+        let top = tokio::time::timeout(STEP_TIMEOUT, sftp.read_dir(root.as_str())).await.map_err(|_| Error::Timeout("listing"))?.map_err(sftp_err)?;
         let mut level: Vec<String> = Vec::new();
         for e in top {
             let name = e.file_name();
@@ -442,7 +442,7 @@ pub fn list(login: &Login<'_>, folder: &str) -> Result<(Vec<Entry>, String, Opti
             }
             level = next;
         }
-        let note = cut.then(|| format!("Seuls les {MAX_SUBFOLDERS} premiers sous-dossiers (par nom) ont été lus : choisis un dossier plus étroit."));
+        let note = cut.then(|| format!("Only the first {MAX_SUBFOLDERS} subfolders (by name) were read: choose a narrower folder."));
         out.sort_by(|a, b| a.rel.cmp(&b.rel));
         let _ = sftp.close().await;
         let _ = h.disconnect(russh::Disconnect::ByApplication, "", "en").await;
@@ -469,11 +469,11 @@ pub fn list_dirs(login: &Login<'_>, folder: &str) -> Result<(Vec<String>, String
             }),
         )
         .await
-        .map_err(|_| Error::Timeout("dossier"))?
+        .map_err(|_| Error::Timeout("folder"))?
         .map_err(sftp_err)?;
         let top = tokio::time::timeout(STEP_TIMEOUT, sftp.read_dir(root.as_str()))
             .await
-            .map_err(|_| Error::Timeout("liste"))?
+            .map_err(|_| Error::Timeout("listing"))?
             .map_err(sftp_err)?;
         let mut dirs = Vec::new();
         for e in top {
@@ -533,7 +533,7 @@ async fn tail_matches(
     let mut theirs = vec![0u8; k as usize];
     match tokio::time::timeout(STEP_TIMEOUT, remote.read_exact(&mut theirs))
         .await
-        .map_err(|_| Error::Timeout("lecture"))?
+        .map_err(|_| Error::Timeout("reading"))?
     {
         Ok(_) => Ok(mine == theirs),
         Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
@@ -590,13 +590,13 @@ pub fn download(
             }
             let n = tokio::time::timeout(STEP_TIMEOUT, file.read(&mut buf))
                 .await
-                .map_err(|_| Error::Timeout("lecture"))?
+                .map_err(|_| Error::Timeout("reading"))?
                 .map_err(|e| Error::Io(e.to_string()))?;
             if n == 0 {
                 break;
             }
             out.write_all(&buf[..n])
-                .map_err(|e| Error::Io(format!("écriture impossible : {e}")))?;
+                .map_err(|e| Error::Io(format!("could not write: {e}")))?;
             done += n as u64;
             if last.elapsed() >= Duration::from_millis(250) {
                 last = Instant::now();
@@ -612,7 +612,7 @@ pub fn download(
             .await;
         if done != total {
             return Err(Error::Io(format!(
-                "transfert incomplet ({done} sur {total} octets) : la reprise est possible"
+                "incomplete transfer ({done} of {total} bytes): it can be resumed"
             )));
         }
         Ok(done)

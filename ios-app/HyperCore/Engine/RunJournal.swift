@@ -24,18 +24,18 @@ enum RunJournal {
     /// flag doctor, the engine host on trial) and never offered as a build to resume.
     static func begin(game: String?, bootOnly: Bool = false, content: String? = nil) {
         let rc = ibuilder_begin_run(docs.path, game ?? "", bootOnly ? 1 : 0)
-        if rc != 0 { app("le marqueur de run n'a pas pu être écrit (code \(rc))") }
+        if rc != 0 { app("the run marker could not be written (code \(rc))") }
         if let content, !content.isEmpty,
            let existing = try? String(contentsOf: marker, encoding: .utf8) {
             let suffix = existing.hasSuffix("\n") ? "content=\(content)\n" : "\ncontent=\(content)\n"
             try? (existing + suffix).write(to: marker, atomically: true, encoding: .utf8)
         }
-        app("run commencé (pid \(ProcessInfo.processInfo.processIdentifier))")
+        app("run started (pid \(ProcessInfo.processInfo.processIdentifier))")
     }
 
     static func finish() {
         ibuilder_finish_run(docs.path)
-        app("run terminé proprement")
+        app("run ended cleanly")
     }
 
     /// One line the app itself adds to the chain log: the only trace a later launch can trust when
@@ -63,7 +63,7 @@ enum RunJournal {
 
     static func beat(_ extra: String) {
         let mem = Engine.memoryLine
-        app("vivant \(isoFormatter.string(from: Date())) · \(mem) · chaleur \(thermalWord(ProcessInfo.processInfo.thermalState)) · \(extra)")
+        app("alive \(isoFormatter.string(from: Date())) · \(mem) · heat \(thermalWord(ProcessInfo.processInfo.thermalState)) · \(extra)")
     }
 
     /// The thermal state in the heartbeat: a build that slows down mid-way (« 300 shaders a second, then 110 ») says whether iOS throttled it.
@@ -71,9 +71,9 @@ enum RunJournal {
         switch s {
         case .nominal: return "normale"
         case .fair: return "tiède"
-        case .serious: return "élevée (ralenti)"
-        case .critical: return "critique (ralenti)"
-        @unknown default: return "inconnue"
+        case .serious: return "high (throttled)"
+        case .critical: return "critical (throttled)"
+        @unknown default: return "unknown"
         }
     }
 
@@ -152,7 +152,7 @@ enum RunJournal {
 
         var parsed = ibuilder_stage()
         let valid = stageLine.isEmpty ? 0 : ibuilder_parse_stage(stageLine, &parsed)
-        var stageText = "étape inconnue"
+        var stageText = "unknown step"
         if valid != 0 {
             let text: String = withUnsafePointer(to: &parsed.text) { p in
                 p.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) }
@@ -179,8 +179,8 @@ enum RunJournal {
         let detail = [
             "verdict : \(kind) (code \(code))",
             stageText,
-            "dernière ligne de la chaîne : \(chainLast.isEmpty ? "aucune" : chainLast)",
-            "dernière ligne invitée : \(guestLast.isEmpty ? "aucune" : guestLast)",
+            "last line of the chain: \(chainLast.isEmpty ? "none" : chainLast)",
+            "last guest line: \(guestLast.isEmpty ? "none" : guestLast)",
         ].joined(separator: "\n")
 
         // A BUILD that did not finish (not a boot, not a clean end): the note the Library's « Reprendre » reads (System/ResumeBuild.swift).
@@ -192,7 +192,7 @@ enum RunJournal {
         let kept = docs.appendingPathComponent("gameapp.running.last")
         try? fm.removeItem(at: kept)
         try? fm.moveItem(at: marker, to: kept)
-        app("run précédent : \(kind) (code \(code)) — marqueur gardé dans gameapp.running.last")
+        app("previous run: \(kind) (code \(code)) — marker kept in gameapp.running.last")
         let verdict = Verdict(game: game, code: code, kind: kind, stage: stageText, summary: summary, detail: detail)
         lastVerdict = verdict
         return verdict
@@ -249,7 +249,7 @@ final class BuildSession {
                 MainActor.assumeIsolated { self?.reacquireIfNeeded() }
             }
         }
-        RunJournal.app("écran maintenu allumé ; assertion d'arrière-plan demandée (\(why))")
+        RunJournal.app("screen kept on; background assertion requested (\(why))")
         acquireAssertion()
     }
 
@@ -264,7 +264,7 @@ final class BuildSession {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if BackgroundBuild.shared.isActive {
-                    RunJournal.app("l'assertion d'arrière-plan a expiré ; la tâche iOS 26 continue le build")
+                    RunJournal.app("the background assertion expired; the iOS 26 task continues the build")
                     self.endAssertion()
                 } else {
                     let paused = BackgroundBuild.shared.noteBackgroundAssertionExpired()
@@ -274,8 +274,8 @@ final class BuildSession {
                         _ = ibuilder_request_stop(Int32(IBUILDER_STOP_PAUSE))
                     }
                     RunJournal.app(paused || !inForeground
-                                   ? "l'assertion d'arrière-plan a expiré : pause demandée, iOS va suspendre l'app"
-                                   : "l'assertion d'arrière-plan a expiré alors que l'app est au premier plan : le build continue")
+                                   ? "the background assertion expired: pause requested, iOS is about to suspend the app"
+                                   : "the background assertion expired while the app is in the foreground: the build continues")
                     self.endAssertion()
                     // still in the foreground: a fresh assertion covers the next trip to the background (didBecomeActive will not come)
                     if !paused, inForeground { DispatchQueue.main.async { [weak self] in self?.reacquireIfNeeded() } }

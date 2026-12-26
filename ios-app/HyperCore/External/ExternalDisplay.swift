@@ -58,7 +58,7 @@ final class ExternalDisplay {
     /// What the log says, in the run journal (Réglages › Journaux) and NSLog.
     private func log(_ text: String) {
         NSLog("[external] %@", text)
-        RunJournal.app("écran externe — \(text)")
+        RunJournal.app("external display — \(text)")
     }
 
     // MARK: The player's choice
@@ -81,7 +81,7 @@ final class ExternalDisplay {
     func begin(_ game: GameScreenController, wantsTV tv: Bool) {
         owner = game
         wantTV = tv
-        if !tv { log("réglé sur Miroir : l'écran du téléphone reste l'image (iOS le duplique sur un écran)"); return }
+        if !tv { log("set to Mirror: the phone's screen stays the picture (iOS duplicates it on a display)"); return }
         register(game)
         if let debugScene { sceneConnected(debugScene, debug: true); return }
         if scene != nil { attach() }
@@ -98,13 +98,13 @@ final class ExternalDisplay {
     func sceneConnected(_ s: UIWindowScene, debug: Bool = false) {
         if !debug { scene = s }
         let b = s.screen.nativeBounds
-        log("écran connecté (\(Int(b.width))×\(Int(b.height)) px, échelle \(String(format: "%.2g", s.screen.nativeScale)))")
+        log("display connected (\(Int(b.width))×\(Int(b.height)) px, scale \(String(format: "%.2g", s.screen.nativeScale)))")
         if owner != nil, wantTV { attach(s) }
     }
 
     func sceneDisconnected(_ s: UIWindowScene) {
         guard scene === s else { return }
-        log("écran déconnecté : l'image revient sur le téléphone")
+        log("display disconnected: the picture goes back to the phone")
         detach(gameEnding: false)
         scene = nil
     }
@@ -127,7 +127,7 @@ final class ExternalDisplay {
         window = w
         owner.movePictureTo(tvVC.view, maxPixels: Self.maxPixels)
         _ = gameapp_tv_attached(1)
-        log("l'image du jeu est sur l'écran, le téléphone est la manette")
+        log("the game's picture is on the display, the phone is the controller")
     }
 
     private func detach(gameEnding: Bool) {
@@ -149,14 +149,14 @@ final class ExternalDisplay {
         let factory = NSSelectorFromString("externalNonInteractiveSceneAccessoryWithConfiguration:")
         guard (accessoryClass as AnyObject).responds(to: factory),
               let accessory = (accessoryClass as AnyObject).perform(factory, with: config)?.takeUnretainedValue() else {
-            log("la scène externe n'a pas pu être proposée (accessoire introuvable)")
+            log("the external scene could not be offered (accessory not found)")
             return
         }
         if let reg = vc.perform(register, with: accessory)?.takeUnretainedValue() {
             registration = reg
-            log("accessoire de scène enregistré (iOS 27)")
+            log("scene accessory registered (iOS 27)")
         } else {
-            log("iOS a refusé l'accessoire de scène")
+            log("iOS refused the scene accessory")
         }
     }
 
@@ -176,7 +176,7 @@ final class ExternalDisplay {
     func debugToggle() {
         guard debugScene != nil else { return }
         if window != nil {
-            log("écran déconnecté (simulation) : l'image revient sur le téléphone")
+            log("display disconnected (simulation): the picture goes back to the phone")
             detach(gameEnding: false)
         } else if owner != nil, let debugScene {
             sceneConnected(debugScene, debug: true)

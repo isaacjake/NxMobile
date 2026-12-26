@@ -49,7 +49,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
         _ => Path::new("."),
     };
     fs::create_dir_all(parent)
-        .map_err(|e| Error::io(format!("création de {}", parent.display()), e))?;
+        .map_err(|e| Error::io(format!("creating {}", parent.display()), e))?;
 
     let tmp = temp_path(path);
 
@@ -61,11 +61,11 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     })();
     if let Err(e) = written {
         let _ = fs::remove_file(&tmp);
-        return Err(Error::io(format!("écriture de {}", tmp.display()), e));
+        return Err(Error::io(format!("writing {}", tmp.display()), e));
     }
     if let Err(e) = fs::rename(&tmp, path) {
         let _ = fs::remove_file(&tmp);
-        return Err(Error::io(format!("rename vers {}", path.display()), e));
+        return Err(Error::io(format!("renaming to {}", path.display()), e));
     }
     // Le rename est durable une fois le dossier synchronisé; l'échec n'invalide pas l'écriture
     // (certains systèmes de fichiers refusent fsync sur un dossier), il est donc ignoré.

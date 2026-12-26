@@ -9,7 +9,7 @@ enum AccessibilityLogic {
     static let settingsKey = "accessibility_prefs_v1"
 
     /// Honest boundary shown in the Settings UI and tests.
-    static let hostTouchPadBoundary = "Le jeu à une main et l'appui maintenu en interrupteur fonctionnent sur les manettes physiques et les menus de l'app. Sur la manette tactile dessinée par le moteur (dm_front_pad_*), ils dépendent du moteur."
+    static let hostTouchPadBoundary = "One-handed play and hold-as-toggle work on physical controllers and in the app's menus. On the touch controller drawn by the engine (dm_front_pad_*), they depend on the engine."
 
     enum OneHandedMode: String, CaseIterable, Codable, Identifiable {
         case off = "off"

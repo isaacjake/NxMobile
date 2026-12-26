@@ -226,7 +226,7 @@ mod tests {
             EA,
             "com.apple.developer.kernel.increased-memory-limit"
         ));
-        assert!(!plist_key_true(EA, "absent"));
+        assert!(!plist_key_true(EA, "missing"));
     }
 
     #[test]

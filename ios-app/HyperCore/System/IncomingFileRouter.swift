@@ -41,7 +41,7 @@ final class IncomingFileRouter: ObservableObject {
         }
         let ext = url.pathExtension.lowercased()
         guard Self.kinds.contains(ext) else {
-            PickerLog.shared.add("ignoré (extension inconnue) : \(url.lastPathComponent)")
+            PickerLog.shared.add("ignored (unknown extension): \(url.lastPathComponent)")
             return
         }
         PickerLog.shared.add("entrant \(url.lastPathComponent) · openInPlace=\(openInPlace) · inbox=\(inInbox)")
@@ -59,7 +59,7 @@ final class IncomingFileRouter: ObservableObject {
 
         guard let probe = Self.probe(url) else {
             lastResult = String(localized: "Lecture refusée : \(url.lastPathComponent)")
-            PickerLog.shared.add("open() a échoué (errno \(errno)) sur \(url.lastPathComponent)")
+            PickerLog.shared.add("open() failed (errno \(errno)) on \(url.lastPathComponent)")
             return
         }
         do {
@@ -75,10 +75,10 @@ final class IncomingFileRouter: ObservableObject {
                 added: Date())
             ExternalLibrary.add(game)
             lastResult = String(localized: "\(game.name) ajouté sans copie (\(fileByteText(probe.size)))")
-            PickerLog.shared.add("bookmark enregistré (\(bookmark.count) octets) · \(lastResult ?? "")")
+            PickerLog.shared.add("bookmark saved (\(bookmark.count) bytes) · \(lastResult ?? "")")
         } catch {
             lastResult = String(localized: "Bookmark impossible : \(error.localizedDescription)")
-            PickerLog.shared.add("bookmarkData a échoué : \(error)")
+            PickerLog.shared.add("bookmarkData failed: \(error)")
         }
     }
 
@@ -178,14 +178,14 @@ final class IncomingFileRouter: ObservableObject {
                 message = String(localized: "\(dest.lastPathComponent) ajouté pour préparation")
                 await MainActor.run {
                     self?.lastResult = message
-                    PickerLog.shared.add("import préparable copié dans games/ : \(dest.lastPathComponent)")
+                    PickerLog.shared.add("preparable import copied to games/: \(dest.lastPathComponent)")
                     GamesFolder.shared.scan()
                 }
             } catch {
                 message = String(localized: "Copie impossible : \(error.localizedDescription)")
                 await MainActor.run {
                     self?.lastResult = message
-                    PickerLog.shared.add("copie pour préparation échouée (\(name)) : \(error)")
+                    PickerLog.shared.add("copy for preparation failed (\(name)): \(error)")
                 }
             }
         }
@@ -267,10 +267,10 @@ final class IncomingFileRouter: ObservableObject {
         pendingInbox = nil
         do {
             try FileManager.default.removeItem(at: url)
-            PickerLog.shared.add("Inbox supprimé : \(url.lastPathComponent)")
+            PickerLog.shared.add("Inbox deleted: \(url.lastPathComponent)")
             lastResult = String(localized: "Copie supprimée")
         } catch {
-            PickerLog.shared.add("Inbox suppression échouée : \(url.lastPathComponent) (\(error.localizedDescription))")
+            PickerLog.shared.add("Inbox deletion failed: \(url.lastPathComponent) (\(error.localizedDescription))")
             lastResult = String(localized: "Suppression impossible : \(error.localizedDescription)")
         }
     }

@@ -82,15 +82,15 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::BadLine(n, reason) => write!(f, "ligne {n}: {reason}"),
-            Error::BadHex(n, name) => write!(f, "ligne {n}: {name}: hexadécimal attendu"),
+            Error::BadLine(n, reason) => write!(f, "line {n}: {reason}"),
+            Error::BadHex(n, name) => write!(f, "line {n}: {name}: hexadecimal expected"),
             Error::BadLength(n, name) => write!(
                 f,
-                "ligne {n}: {name}: hexadécimal de longueur paire, 16 octets minimum"
+                "line {n}: {name}: even-length hexadecimal, 16 bytes minimum"
             ),
-            Error::Missing(name) => write!(f, "clé absente: {name}"),
-            Error::MissingName(name) => write!(f, "clé absente: {name}"),
-            Error::NotAKey(name) => write!(f, "clé {name}: taille inattendue"),
+            Error::Missing(name) => write!(f, "missing key: {name}"),
+            Error::MissingName(name) => write!(f, "missing key: {name}"),
+            Error::NotAKey(name) => write!(f, "key {name}: unexpected size"),
         }
     }
 }
@@ -114,12 +114,12 @@ impl Keys {
                 continue;
             }
             let Some((name, value)) = line.split_once('=') else {
-                return Err(Error::BadLine(n, "séparateur '=' absent"));
+                return Err(Error::BadLine(n, "separator '=' missing"));
             };
             let name = name.trim().to_ascii_lowercase();
             let value = value.trim().replace([' ', '\t'], "");
             if name.is_empty() {
-                return Err(Error::BadLine(n, "nom de clé vide"));
+                return Err(Error::BadLine(n, "empty key name"));
             }
             if !value.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(Error::BadHex(n, name));

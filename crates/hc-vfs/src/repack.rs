@@ -66,10 +66,10 @@ pub enum Error {
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Error::Io(e) => write!(f, "lecture/écriture : {e}"),
+            Error::Io(e) => write!(f, "read/write: {e}"),
             Error::Ncz(e) => write!(f, "{e}"),
             Error::Bad(s) => write!(f, "{s}"),
-            Error::Cancelled => write!(f, "annulé"),
+            Error::Cancelled => write!(f, "canceled"),
         }
     }
 }
@@ -203,7 +203,7 @@ pub fn run(src: &Path, plan: &Plan, dest: &Path, progress: Progress<'_>) -> Resu
     let part = part_path(dest);
     let _ = fs::remove_file(&part);
     let result = match plan {
-        Plan::Ready => return Err(Error::Bad("rien à convertir".into())),
+        Plan::Ready => return Err(Error::Bad("nothing to convert".into())),
         Plan::Join { parts, .. } => join(parts, &part, progress).and_then(|n| {
             check_whole(&part)?;
             Ok(n)
@@ -227,7 +227,7 @@ pub fn run(src: &Path, plan: &Plan, dest: &Path, progress: Progress<'_>) -> Resu
             let f = File::open(src)?;
             let len = f.metadata()?.len();
             let root = hfs0::xci_root_offset(&head(&f, 0x200)?)
-                .ok_or_else(|| Error::Bad("XCI: en-tête HEAD absent".into()))?;
+                .ok_or_else(|| Error::Bad("XCI: HEAD header missing".into()))?;
             let entries = secure_entries(&f, root, len)?;
             write_nsz(&f, &entries, ncz::Envelope::Hfs0, &part, progress)
         }
@@ -274,7 +274,7 @@ fn check_whole(path: &Path) -> Result<(), Error> {
     let len = f.metadata()?.len();
     let short = |why: String| {
         Error::Bad(format!(
-            "dump incomplet (une partie manque ou est encore en copie) : {why}"
+            "incomplete dump (a part is missing or still being copied): {why}"
         ))
     };
     match container::detect(&mut f, len).map_err(|e| short(e.to_string()))? {
@@ -320,7 +320,7 @@ fn read_pfs0(f: &File, at: u64, end: u64) -> Result<Pfs0, Error> {
     let names = u32::from_le_bytes(h[8..12].try_into().unwrap()) as u64;
     let need = 0x10 + 0x18 * count + names;
     if need > 16 << 20 || count > Pfs0::MAX_ENTRIES as u64 {
-        return Err(Error::Bad(format!("table PFS0 de {need} octets, refusée")));
+        return Err(Error::Bad(format!("PFS0 table of {need} bytes, refused")));
     }
     let mut t = vec![0u8; need as usize];
     f.read_exact_at(&mut t, at)?;
@@ -334,7 +334,7 @@ fn read_hfs0(f: &File, at: u64, end: u64) -> Result<hfs0::Hfs0, Error> {
     let names = u32::from_le_bytes(h[8..12].try_into().unwrap()) as u64;
     let need = 0x10 + 0x40 * count + names;
     if need > 16 << 20 || count > hfs0::Hfs0::MAX_ENTRIES as u64 {
-        return Err(Error::Bad(format!("table HFS0 de {need} octets, refusée")));
+        return Err(Error::Bad(format!("HFS0 table of {need} bytes, refused")));
     }
     let mut t = vec![0u8; need as usize];
     f.read_exact_at(&mut t, at)?;
@@ -513,7 +513,7 @@ fn write_pfs0_from_files(
         let raw_name = p
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .ok_or_else(|| Error::Bad("nom de fichier absent".into()))?;
+            .ok_or_else(|| Error::Bad("file name missing".into()))?;
         let name = lowercase_ext(&raw_name);
         name_off.push(names.len() as u32);
         names.extend_from_slice(name.as_bytes());
@@ -630,7 +630,7 @@ fn reblock(
     let body = z.len() - ncz::HEADER_LEN as u64;
     let blocks = body.div_ceil(BLOCK as u64);
     if blocks == 0 || blocks > MAX_BLOCKS {
-        return Err(Error::Bad(format!("{}: {body} octets, refusé", e.name)));
+        return Err(Error::Bad(format!("{}: {body} bytes, refused", e.name)));
     }
     let mut bh = Vec::with_capacity(24);
     bh.extend_from_slice(b"NCZBLOCK");

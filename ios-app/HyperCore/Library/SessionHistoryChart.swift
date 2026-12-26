@@ -160,7 +160,7 @@ struct SessionHistoryChartCard: View {
             )
             metricPill(
                 title: "RAM",
-                value: record.peakMemMB > 0 ? String(format: "%.1f Go", Double(record.peakMemMB) / 1024.0) : "—",
+                value: record.peakMemMB > 0 ? String(format: "%.1f GB", Double(record.peakMemMB) / 1024.0) : "—",
                 tint: Theme.text
             )
         }

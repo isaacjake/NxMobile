@@ -38,7 +38,7 @@ enum HostSurfaceProbe {
             rc = path.withCString { ibuilder_host_surface($0, &buf, Int32(buf.count)) }
         }
         guard rc >= 0 else {
-            RunJournal.app("labo moteur : \(Engine.lastError())")
+            RunJournal.app("engine lab: \(Engine.lastError())")
             return nil
         }
         let rows = HostCapabilities.parse(String(cString: buf))

@@ -188,7 +188,7 @@ enum ShaderDeltaSyncLogic {
         while remaining > 0 {
             let chunk = Int(min(UInt64(streamChunkSize), remaining))
             guard let buf = try src.read(upToCount: chunk), !buf.isEmpty else {
-                throw NSError(domain: "ShaderDeltaSync", code: 7, userInfo: [NSLocalizedDescriptionKey: "lecture flux CAS tronquée"])
+                throw NSError(domain: "ShaderDeltaSync", code: 7, userInfo: [NSLocalizedDescriptionKey: "truncated CAS stream read"])
             }
             try dst.write(contentsOf: buf)
             remaining -= UInt64(buf.count)
@@ -207,7 +207,7 @@ enum ShaderDeltaSyncLogic {
     ) throws -> (exported: Int, skipped: Int, bytes: Int64, digests: Set<String>) {
         let idxData = try Data(contentsOf: idxURL)
         guard let entries = parseIndexLog(idxData) else {
-            throw NSError(domain: "ShaderDeltaSync", code: 1, userInfo: [NSLocalizedDescriptionKey: "index CAS illisible"])
+            throw NSError(domain: "ShaderDeltaSync", code: 1, userInfo: [NSLocalizedDescriptionKey: "unreadable CAS index"])
         }
         let fh = try FileHandle(forReadingFrom: packURL)
         defer { try? fh.close() }
@@ -222,7 +222,7 @@ enum ShaderDeltaSyncLogic {
             if !keepTmp { try? fm.removeItem(at: tmpURL) }
         }
         guard fm.createFile(atPath: tmpURL.path, contents: nil) else {
-            throw NSError(domain: "ShaderDeltaSync", code: 8, userInfo: [NSLocalizedDescriptionKey: "création du delta CAS impossible"])
+            throw NSError(domain: "ShaderDeltaSync", code: 8, userInfo: [NSLocalizedDescriptionKey: "could not create the CAS delta"])
         }
         let outFH = try FileHandle(forWritingTo: tmpURL)
         var outClosed = false
@@ -281,39 +281,39 @@ enum ShaderDeltaSyncLogic {
         var pos: UInt64 = 0
         while pos < deltaSize {
             guard deltaSize - pos >= 14 else {
-                throw NSError(domain: "ShaderDeltaSync", code: 2, userInfo: [NSLocalizedDescriptionKey: "en-tête delta CAS invalide"])
+                throw NSError(domain: "ShaderDeltaSync", code: 2, userInfo: [NSLocalizedDescriptionKey: "invalid CAS delta header"])
             }
             try deltaFH.seek(toOffset: pos)
             guard let hdr = try deltaFH.read(upToCount: 14), hdr.count == 14, hdr.prefix(8) == packMagic else {
-                throw NSError(domain: "ShaderDeltaSync", code: 2, userInfo: [NSLocalizedDescriptionKey: "en-tête delta CAS invalide"])
+                throw NSError(domain: "ShaderDeltaSync", code: 2, userInfo: [NSLocalizedDescriptionKey: "invalid CAS delta header"])
             }
             let ver = readU32LE(hdr, at: 8)
             guard ver == packVersion else {
-                throw NSError(domain: "ShaderDeltaSync", code: 3, userInfo: [NSLocalizedDescriptionKey: "version delta CAS non gérée"])
+                throw NSError(domain: "ShaderDeltaSync", code: 3, userInfo: [NSLocalizedDescriptionKey: "unsupported CAS delta version"])
             }
             let dlen = Int(readU16LE(hdr, at: 12))
             guard dlen > 0, dlen <= 1024, deltaSize - pos >= UInt64(14 + dlen + 8) else {
-                throw NSError(domain: "ShaderDeltaSync", code: 4, userInfo: [NSLocalizedDescriptionKey: "digest delta CAS tronqué"])
+                throw NSError(domain: "ShaderDeltaSync", code: 4, userInfo: [NSLocalizedDescriptionKey: "truncated CAS delta digest"])
             }
             guard let meta = try deltaFH.read(upToCount: dlen + 8), meta.count == dlen + 8,
                   let digest = String(data: meta[0..<dlen], encoding: .utf8),
                   isValidDigest(digest) else {
-                throw NSError(domain: "ShaderDeltaSync", code: 5, userInfo: [NSLocalizedDescriptionKey: "digest delta CAS invalide"])
+                throw NSError(domain: "ShaderDeltaSync", code: 5, userInfo: [NSLocalizedDescriptionKey: "invalid CAS delta digest"])
             }
             let clen = readU64LE(meta, at: dlen)
             // Bound `clen` BEFORE adding or converting to Int to avoid integer overflow on damaged NAS data.
             guard clen <= maxRecordPayloadBytes else {
-                throw NSError(domain: "ShaderDeltaSync", code: 6, userInfo: [NSLocalizedDescriptionKey: "charge delta CAS hors limites"])
+                throw NSError(domain: "ShaderDeltaSync", code: 6, userInfo: [NSLocalizedDescriptionKey: "CAS delta payload out of bounds"])
             }
             let headerBytes = UInt64(14 + dlen + 8)
             let (total, overflow) = headerBytes.addingReportingOverflow(clen)
             guard !overflow, total <= deltaSize - pos else {
-                throw NSError(domain: "ShaderDeltaSync", code: 6, userInfo: [NSLocalizedDescriptionKey: "charge delta CAS tronquée"])
+                throw NSError(domain: "ShaderDeltaSync", code: 6, userInfo: [NSLocalizedDescriptionKey: "truncated CAS delta payload"])
             }
             parsed.append((digest, pos, total))
             pos += total
             if parsed.count > maxDigestCount {
-                throw NSError(domain: "ShaderDeltaSync", code: 9, userInfo: [NSLocalizedDescriptionKey: "trop d'entrées dans le delta CAS"])
+                throw NSError(domain: "ShaderDeltaSync", code: 9, userInfo: [NSLocalizedDescriptionKey: "too many entries in the CAS delta"])
             }
         }
 

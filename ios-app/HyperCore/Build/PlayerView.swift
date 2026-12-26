@@ -359,7 +359,7 @@ struct PlayerView: View {
         // so nothing has to be hidden first.
         DispatchQueue.main.async {
             guard let img = GameScreenController.current?.capturePicture() else {
-                RunJournal.app("capture : pas d'image du jeu (écran du jeu absent)")
+                RunJournal.app("capture: no picture of the game (game screen missing)")
                 return
             }
             guard GameCaptures.save(img, for: tid) != nil else { return }
@@ -403,7 +403,7 @@ struct PlayerView: View {
             LiveSaveCopy.flushHostSaves(timeoutMs: 5_000)
             if let tid, !tid.isEmpty {
                 _ = RelaunchGuardStore.arm(titleID: tid, reason: "reglages", documentsDir: docs)
-                RunJournal.app("appliquer et quitter : marqueur de relance posé pour \(tid)")
+                RunJournal.app("apply and quit: relaunch marker set for \(tid)")
             }
             await MainActor.run {
                 // the relaunch marker is read at the next launch: this Quit keeps closing the app, whatever « Fermer l'app en quittant un jeu » says

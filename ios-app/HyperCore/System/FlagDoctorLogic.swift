@@ -594,8 +594,8 @@ struct KnownFlagFix: Equatable {
 enum KnownFlagFixes {
     static let limit = 64
     static let header = """
-    # iBuilderNX · Médecin automatique : plantages déjà corrigés (format v1)
-    # v1<TAB>clé (FNV-1a 64 de la signature)<TAB>réglages à désactiver (ids, virgules)<TAB>title id<TAB>date ISO 8601<TAB>signature normalisée
+    # iBuilderNX · Automatic doctor: crashes already fixed (format v1)
+    # v1<TAB>key (FNV-1a 64 of the signature)<TAB>settings to disable (ids, commas)<TAB>title id<TAB>date ISO 8601<TAB>normalized signature
     """
 
     private static var iso: ISO8601DateFormatter {
@@ -681,7 +681,7 @@ enum ProfileFixRules {
     static let table: [Rule] = [
         Rule(action: .rebuild, any: ["subsdk"], also: ["missing", "not found", "no such file", "introuvable", "manquant", "absent", "cannot open", "can't open"], words: []),
         Rule(action: .glCapture, any: ["no usable program"], also: [], words: []),
-        Rule(action: .memoryPreset, any: ["jetsam", "out of memory", "memorystatus", "exc_resource", "per-process-limit", "mémoire insuffisante"], also: [], words: ["oom"]),
+        Rule(action: .memoryPreset, any: ["jetsam", "out of memory", "memorystatus", "exc_resource", "per-process-limit", "mémoire insuffisante", "not enough memory"], also: [], words: ["oom"]),
     ]
 
     /// The newest lines decide (a log can hold an older, fixed cause): the lines are read from the end.

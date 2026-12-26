@@ -388,7 +388,7 @@ fn a_cancel_mid_game_keeps_what_came_before_and_reports_nothing_for_the_game() {
                 if cut {
                     // the transport stops under the cancel, as the LAN read does
                     flag.store(true, Ordering::Relaxed);
-                    return Err(std::io::Error::other("lecture annulée"));
+                    return Err(std::io::Error::other("read canceled"));
                 }
                 Ok(f[off as usize..(off as usize + len).min(f.len())].to_vec())
             }),
@@ -763,7 +763,7 @@ fn multi_ticket_cover_and_exefs_match_rights_id() {
     ]);
     let (src, stats) = reader(unmatched, 4 << 20);
     match read_cover(src, &stats, "nsp", Some(&keys)) {
-        Outcome::NoIcon(msg) => assert!(msg.contains("sans ticket"), "{msg}"),
+        Outcome::NoIcon(msg) => assert!(msg.contains("no matching ticket"), "{msg}"),
         other => panic!("expected NoIcon for unmatched multi-ticket, got {other:?}"),
     }
 }
@@ -793,7 +793,7 @@ fn remote_exefs_refuses_personalized_ticket() {
     let err =
         ibuilder_ffi::remote_cover::fetch_remote_exefs(size, "nsp", &keys, &dir, 1 << 20, fetch)
             .expect_err("personalized ticket must be refused");
-    assert!(err.contains("personnalisé"), "{err}");
+    assert!(err.contains("personalized"), "{err}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -61,7 +61,7 @@ enum QualityAdvisor {
     static func apply(_ advice: Advice, to gameID: String) -> String {
         guard !gameID.isEmpty else { return String(localized: "Ce jeu n'a pas d'identifiant : rien n'a été écrit.") }
         for r in advice.rows { GameSettingsFile.set(gameID, r.key, r.value) }
-        RunJournal.app("conseil (\(gameID)) : \(advice.logTitle) — " + advice.rows.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
+        RunJournal.app("advice (\(gameID)) : \(advice.logTitle) — " + advice.rows.map { "\($0.key)=\($0.value)" }.joined(separator: " "))
         return String(localized: "Conseil appliqué : \(advice.title).")
     }
 }

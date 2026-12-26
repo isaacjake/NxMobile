@@ -47,7 +47,7 @@ enum AppSettings {
         let cleanVal = value.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
         // a file there but unreadable (a read error, not a missing file): rewriting it with this one key would lose every other setting
         if FileManager.default.fileExists(atPath: url.path), (try? String(contentsOf: url, encoding: .utf8)) == nil {
-            RunJournal.app("réglage « \(cleanKey) » non enregistré : gameapp.settings.tsv illisible")
+            RunJournal.app("setting “\(cleanKey)” not saved: gameapp.settings.tsv cannot be read")
             return
         }
         var out = rows()
@@ -66,7 +66,7 @@ enum AppSettings {
             do {
                 try text.write(to: url, atomically: true, encoding: .utf8)
             } catch {
-                RunJournal.app("réglage « \(cleanKey) » non enregistré : \(error.localizedDescription)")
+                RunJournal.app("setting “\(cleanKey)” not saved: \(error.localizedDescription)")
             }
         }
     }

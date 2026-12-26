@@ -271,7 +271,7 @@ fn build_ids_leave_out_another_version() {
     assert!(
         r.notes
             .iter()
-            .any(|n| n.contains("3 fichier(s) d'une autre version")),
+            .any(|n| n.contains("3 file(s) from another version")),
         "{:?}",
         r.notes
     );
@@ -335,7 +335,7 @@ fn folder_import_and_refusals() {
     );
     let e = manage::import_path(&t.docs(), TID, &other).unwrap_err();
     assert!(
-        e.contains("Rien là-dedans n'est un mod pour ce jeu") && e.contains("0100999999999999"),
+        e.contains("Nothing in there is a mod for this game") && e.contains("0100999999999999"),
         "{e}"
     );
     let txt = t.0.join("x.txt");
@@ -343,7 +343,7 @@ fn folder_import_and_refusals() {
     assert!(
         manage::import_path(&t.docs(), TID, &txt)
             .unwrap_err()
-            .contains("ni un .zip ni un dossier")
+            .contains("neither a .zip nor a folder")
     );
     let bad = t.0.join("bad.zip");
     make_zip(&bad, &[("m/romfs/a.bin", b"abcdef", true)], true);

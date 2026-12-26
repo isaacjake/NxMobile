@@ -99,9 +99,9 @@ final class CopyPicker: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentati
         picker.allowsMultipleSelection = multiple
         self.done = done
         presented = picker
-        PickerLog.shared.add("sélecteur en mode copie (profil décalé) · types=\(fileTypes.map(\.identifier).joined(separator: ","))")
+        PickerLog.shared.add("picker in copy mode (mismatched profile) · types=\(fileTypes.map(\.identifier).joined(separator: ","))")
         guard let host = Self.top(), !host.isBeingDismissed, host.presentedViewController == nil else {
-            PickerLog.shared.add("aucun contrôleur pour présenter le sélecteur")
+            PickerLog.shared.add("no controller to present the picker")
             finish(nil)
             return
         }
@@ -116,7 +116,7 @@ final class CopyPicker: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentati
     }
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        PickerLog.shared.add("copie reçue : \(urls.map(\.lastPathComponent).joined(separator: ", "))")
+        PickerLog.shared.add("copy received: \(urls.map(\.lastPathComponent).joined(separator: ", "))")
         finish(urls)
     }
 

@@ -165,7 +165,7 @@ final class ShaderPrep: ObservableObject {
             try BGTaskScheduler.shared.submit(req)
             return true
         } catch {
-            log("planification refusée : \(error.localizedDescription)")
+            log("scheduling refused: \(error.localizedDescription)")
             notice = String(localized: "iOS n'a pas accepté la planification de la préparation (Réglages › Général › Actualisation en arrière-plan).")
             return false
         }
@@ -178,7 +178,7 @@ final class ShaderPrep: ObservableObject {
         guard !ExportedGame.isPlayer, !queue.isEmpty else { task.setTaskCompleted(success: true); return }
         // Only when the person asked the preparation to pause when the phone is hot (`heatPause`, off by default: it is their choice): then do not start hot, ask again for later.
         if heatPause, ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue {
-            log("appareil trop chaud : pré-chauffe nocturne reportée")
+            log("device too hot: nightly warm-up postponed")
             task.setTaskCompleted(success: false)
             scheduleOvernightWarmup()
             return
@@ -199,7 +199,7 @@ final class ShaderPrep: ObservableObject {
             autoPaused = true
             pausedByExpiry = true
         }
-        log("temps d'arrière-plan terminé : préparation mise en pause par le système")
+        log("background time over: preparation paused by the system")
         endBackground(success: false, reschedule: true)
     }
 
@@ -259,13 +259,13 @@ final class ShaderPrep: ObservableObject {
         // the app is in front: iOS took back only the background task; pausing here would leave a run stopped behind a « Pause » button, with no
         // return to the app to resume it (the next leave asks for a new task, appWillResign)
         guard UIApplication.shared.applicationState != .active else {
-            log("temps d'arrière-plan terminé alors que l'app est au premier plan : la préparation continue")
+            log("background time over while the app is in the foreground: the preparation continues")
             return
         }
         ibuilder_prepare_pause(1)
         autoPaused = true
         pausedByExpiry = true
-        log("temps d'arrière-plan terminé : préparation mise en pause par le système")
+        log("background time over: preparation paused by the system")
     }
 
     /// The app is in front again: a run that the system paused goes on (a pause the player asked for stays).
@@ -492,7 +492,7 @@ final class ShaderPrep: ObservableObject {
                 waited += 1
             }
             if BootRefill.shared.isBusy {
-                log("la vérification des shaders du démarrage n'a pas pu être arrêtée en 2 minutes : l'environnement du moteur n'est pas modifié")
+                log("the startup shader check could not be stopped within 2 minutes: the engine environment is not changed")
                 return false
             }
         }
@@ -516,7 +516,7 @@ final class ShaderPrep: ObservableObject {
         }
         if current != nil {
             reinsertAfterFinish = item
-            log("la préparation n'a pas pu être arrêtée en 2 minutes : l'environnement du moteur n'est pas modifié")
+            log("the preparation could not be stopped within 2 minutes: the engine environment is not changed")
             return false
         }
         if let item, !queue.contains(where: { $0.id == id }) {
@@ -725,9 +725,9 @@ final class ShaderPrep: ObservableObject {
             }
             endContinuedTaskIfIdle(success: false)
         default:
-            log("\(id) : \(why.isEmpty ? "la préparation n'a pas démarré (code \(rc))" : why)")
+            log("\(id) : \(why.isEmpty ? "the preparation did not start (code \(rc))" : why)")
             // in the chain log too (the one the diagnostic bundle carries): a game deleted from the library leaves the queue here (`prepare.rs` `load`)
-            RunJournal.app("préparation des shaders (\(id)) retirée de la file : \(why.isEmpty ? "code \(rc)" : why)")
+            RunJournal.app("shader preparation (\(id)) removed from the queue: \(why.isEmpty ? "code \(rc)" : why)")
             notice = String(localized: "Préparation impossible : \(why)")
             queue.removeAll { $0.id == id }
             saveQueue()

@@ -30,7 +30,7 @@ pub fn remove_dir_all_under(root: &Path, p: &Path) -> io::Result<()> {
         io::Error::new(
             io::ErrorKind::InvalidInput,
             format!(
-                "effacement refusé de {} ({why}) : hors de {}",
+                "refused to delete {} ({why}): outside {}",
                 p.display(),
                 root.display()
             ),
@@ -38,7 +38,7 @@ pub fn remove_dir_all_under(root: &Path, p: &Path) -> io::Result<()> {
     };
     let root_c = fs::canonicalize(root)?;
     let Some(Component::Normal(name)) = p.components().next_back() else {
-        return Err(refuse("pas de nom final"));
+        return Err(refuse("no final name"));
     };
     let parent = match p.parent() {
         Some(x) if !x.as_os_str().is_empty() => x,
@@ -46,10 +46,10 @@ pub fn remove_dir_all_under(root: &Path, p: &Path) -> io::Result<()> {
     };
     let target = fs::canonicalize(parent)?.join(name);
     if target == root_c {
-        return Err(refuse("c'est le dossier lui-même"));
+        return Err(refuse("it is the folder itself"));
     }
     if !target.starts_with(&root_c) {
-        return Err(refuse("chemin qui en sort"));
+        return Err(refuse("path that leaves it"));
     }
     fs::remove_dir_all(&target)
 }

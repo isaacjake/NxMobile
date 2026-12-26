@@ -62,7 +62,7 @@ fn take<'a>(p: &'a [u8], at: &mut usize, n: usize) -> Result<&'a [u8]> {
         .ok_or_else(|| Error::bad("IBDELTA1: offset overflow"))?;
     let s = p
         .get(*at..end)
-        .ok_or_else(|| Error::bad("IBDELTA1: patch tronqué"))?;
+        .ok_or_else(|| Error::bad("IBDELTA1: truncated patch"))?;
     *at = end;
     Ok(s)
 }
@@ -89,9 +89,9 @@ fn read_n<const N: usize>(r: &mut impl Read) -> Result<[u8; N]> {
 fn read_into(r: &mut impl Read, b: &mut [u8]) -> Result<()> {
     r.read_exact(b).map_err(|e| {
         if e.kind() == std::io::ErrorKind::UnexpectedEof {
-            Error::bad("IBDELTA1: patch tronqué")
+            Error::bad("IBDELTA1: truncated patch")
         } else {
-            Error::bad(format!("IBDELTA1: lecture du patch : {e}"))
+            Error::bad(format!("IBDELTA1: reading the patch: {e}"))
         }
     })
 }
@@ -105,11 +105,11 @@ fn open_patch(
     let mut f = std::fs::File::open(patch_path)
         .map_err(|e| Error::io(patch_path.display().to_string(), e))?;
     let mut hdr = [0u8; HEADER];
-    read_into(&mut f, &mut hdr).map_err(|_| Error::bad("IBDELTA1: en-tête incomplet"))?;
+    read_into(&mut f, &mut hdr).map_err(|_| Error::bad("IBDELTA1: incomplete header"))?;
     let d = Delta::parse(&hdr)?;
     if d.out_len != expected_len {
         return Err(Error::bad(format!(
-            "delta: {} octets annoncés, {expected_len} dans le manifeste signé",
+            "delta: {} bytes declared, {expected_len} in the signed manifest",
             d.out_len
         )));
     }
@@ -126,10 +126,10 @@ impl Delta {
     /// Lit l'en-tête sans appliquer le patch : de quoi refuser un patch absurde avant d'allouer.
     pub fn parse(patch: &[u8]) -> Result<Delta> {
         if patch.len() < HEADER {
-            return Err(Error::bad("IBDELTA1: en-tête incomplet"));
+            return Err(Error::bad("IBDELTA1: incomplete header"));
         }
         if &patch[..8] != MAGIC {
-            return Err(Error::bad("IBDELTA1: mauvaise magie"));
+            return Err(Error::bad("IBDELTA1: wrong magic"));
         }
         let mut at = 8;
         let out_len = u64_at(patch, &mut at)?;
@@ -138,12 +138,12 @@ impl Delta {
         let ops = u32_at(patch, &mut at)?;
         if out_len == 0 || out_len > MAX_OUT {
             return Err(Error::bad(format!(
-                "IBDELTA1: taille de sortie {out_len} hors du plafond {MAX_OUT}"
+                "IBDELTA1: output size {out_len} over the limit {MAX_OUT}"
             )));
         }
         if ops == 0 || ops > MAX_OPS {
             return Err(Error::bad(format!(
-                "IBDELTA1: {ops} opérations hors du plafond {MAX_OPS}"
+                "IBDELTA1: {ops} operations over the limit {MAX_OPS}"
             )));
         }
         Ok(Delta {
@@ -157,7 +157,7 @@ impl Delta {
     pub fn apply(&self, base: &[u8], patch: &[u8]) -> Result<Vec<u8>> {
         let mut at = HEADER;
         let cap = usize::try_from(self.out_len)
-            .map_err(|_| Error::bad("IBDELTA1: taille de sortie non représentable"))?;
+            .map_err(|_| Error::bad("IBDELTA1: output size cannot be represented"))?;
         let mut out: Vec<u8> = Vec::with_capacity(cap);
         for _ in 0..self.ops {
             let kind = take(patch, &mut at, 1)?[0];
@@ -167,15 +167,15 @@ impl Delta {
                     let len = u64_at(patch, &mut at)?;
                     let end = off
                         .checked_add(len)
-                        .ok_or_else(|| Error::bad("IBDELTA1: copie qui déborde u64"))?;
+                        .ok_or_else(|| Error::bad("IBDELTA1: copy that overflows u64"))?;
                     if end > base.len() as u64 {
                         return Err(Error::bad(format!(
-                            "IBDELTA1: copie {off}+{len} hors des {} octets de base",
+                            "IBDELTA1: copy {off}+{len} outside the {} base bytes",
                             base.len()
                         )));
                     }
                     if out.len() as u64 + len > self.out_len {
-                        return Err(Error::bad("IBDELTA1: copie au-delà de la sortie annoncée"));
+                        return Err(Error::bad("IBDELTA1: copy past the declared output"));
                     }
                     out.extend_from_slice(&base[off as usize..end as usize]);
                 }
@@ -183,32 +183,30 @@ impl Delta {
                     let len = u32_at(patch, &mut at)?;
                     if len > MAX_LIT {
                         return Err(Error::bad(format!(
-                            "IBDELTA1: littéral {len} au-delà de {MAX_LIT}"
+                            "IBDELTA1: literal {len} over {MAX_LIT}"
                         )));
                     }
                     if out.len() as u64 + len as u64 > self.out_len {
-                        return Err(Error::bad(
-                            "IBDELTA1: littéral au-delà de la sortie annoncée",
-                        ));
+                        return Err(Error::bad("IBDELTA1: literal past the declared output"));
                     }
                     let b = take(patch, &mut at, len as usize)?;
                     out.extend_from_slice(b);
                 }
                 other => {
-                    return Err(Error::bad(format!("IBDELTA1: opération {other} inconnue")));
+                    return Err(Error::bad(format!("IBDELTA1: unknown operation {other}")));
                 }
             }
         }
         if out.len() as u64 != self.out_len {
             return Err(Error::bad(format!(
-                "IBDELTA1: {} octets produits, {} annoncés",
+                "IBDELTA1: {} bytes produced, {} declared",
                 out.len(),
                 self.out_len
             )));
         }
         if sha256(&out) != self.out_sha {
             return Err(Error::bad(
-                "IBDELTA1: le résultat ne correspond pas au SHA-256 annoncé",
+                "IBDELTA1: the result does not match the declared SHA-256",
             ));
         }
         Ok(out)
@@ -232,7 +230,7 @@ impl Delta {
             .len();
         if on_disk > cap {
             return Err(Error::bad(format!(
-                "IBDELTA1: patch de {on_disk} octets au-delà du plafond {cap} de son en-tête"
+                "IBDELTA1: patch of {on_disk} bytes over its header's limit {cap}"
             )));
         }
         let mut patch = hdr.to_vec();
@@ -242,7 +240,7 @@ impl Delta {
             .map_err(|e| Error::io(patch_path.display().to_string(), e))?;
         if patch.len() as u64 > cap {
             return Err(Error::bad(format!(
-                "IBDELTA1: patch au-delà du plafond {cap} de son en-tête"
+                "IBDELTA1: patch over its header's limit {cap}"
             )));
         }
         let base =
@@ -250,7 +248,7 @@ impl Delta {
         let out = d.apply(&base, &patch)?;
         if crate::hex::hex_lower(&sha256(&out)) != expected_sha256.to_ascii_lowercase() {
             return Err(Error::bad(
-                "delta: le résultat ne correspond pas au SHA-256 du manifeste signé",
+                "delta: the result does not match the SHA-256 of the signed manifest",
             ));
         }
         Ok(out)
@@ -327,33 +325,28 @@ impl Delta {
                     };
                     let end = match off.checked_add(len) {
                         Some(e) => e,
-                        None => return Err(fail(&tmp, "IBDELTA1: copie qui déborde u64".into())),
+                        None => return Err(fail(&tmp, "IBDELTA1: copy that overflows u64".into())),
                     };
                     if end > base_len {
                         return Err(fail(
                             &tmp,
-                            format!(
-                                "IBDELTA1: copie {off}+{len} hors des {base_len} octets de base"
-                            ),
+                            format!("IBDELTA1: copy {off}+{len} outside the {base_len} base bytes"),
                         ));
                     }
                     if written + len > d.out_len {
-                        return Err(fail(
-                            &tmp,
-                            "IBDELTA1: copie au-delà de la sortie annoncée".into(),
-                        ));
+                        return Err(fail(&tmp, "IBDELTA1: copy past the declared output".into()));
                     }
                     if base.seek(SeekFrom::Start(off)).is_err() {
-                        return Err(fail(&tmp, "IBDELTA1: base illisible".into()));
+                        return Err(fail(&tmp, "IBDELTA1: unreadable base".into()));
                     }
                     let mut left = len;
                     while left > 0 {
                         let want = left.min(buf.len() as u64) as usize;
                         if base.read_exact(&mut buf[..want]).is_err() {
-                            return Err(fail(&tmp, "IBDELTA1: base tronquée".into()));
+                            return Err(fail(&tmp, "IBDELTA1: truncated base".into()));
                         }
                         if out.write_all(&buf[..want]).is_err() {
-                            return Err(fail(&tmp, "IBDELTA1: écriture de sortie".into()));
+                            return Err(fail(&tmp, "IBDELTA1: writing the output".into()));
                         }
                         hasher.update(&buf[..want]);
                         left -= want as u64;
@@ -366,7 +359,7 @@ impl Delta {
                         Err(e) => return Err(fail(&tmp, e.to_string())),
                     };
                     if len > MAX_LIT || written + len as u64 > d.out_len {
-                        return Err(fail(&tmp, "IBDELTA1: littéral hors bornes".into()));
+                        return Err(fail(&tmp, "IBDELTA1: literal out of bounds".into()));
                     }
                     // le littéral passe par le tampon de [`MAX_LIT`] : le patch n'est jamais en mémoire
                     let b = &mut buf[..len as usize];
@@ -374,33 +367,30 @@ impl Delta {
                         return Err(fail(&tmp, e.to_string()));
                     }
                     if out.write_all(b).is_err() {
-                        return Err(fail(&tmp, "IBDELTA1: écriture de sortie".into()));
+                        return Err(fail(&tmp, "IBDELTA1: writing the output".into()));
                     }
                     hasher.update(b);
                     written += len as u64;
                 }
                 other => {
-                    return Err(fail(&tmp, format!("IBDELTA1: opération {other} inconnue")));
+                    return Err(fail(&tmp, format!("IBDELTA1: unknown operation {other}")));
                 }
             }
         }
         if written != d.out_len {
             return Err(fail(
                 &tmp,
-                format!(
-                    "IBDELTA1: {written} octets produits, {} annoncés",
-                    d.out_len
-                ),
+                format!("IBDELTA1: {written} bytes produced, {} declared", d.out_len),
             ));
         }
         if crate::hex::hex_lower(&hasher.finalize()) != expected_sha256.to_ascii_lowercase() {
             return Err(fail(
                 &tmp,
-                "delta: le résultat ne correspond pas au SHA-256 du manifeste signé".into(),
+                "delta: the result does not match the SHA-256 of the signed manifest".into(),
             ));
         }
         if let Err(e) = out.sync_all() {
-            return Err(fail(&tmp, format!("sync de la sortie : {e}")));
+            return Err(fail(&tmp, format!("syncing the output: {e}")));
         }
         drop(out);
         if let Err(e) = std::fs::rename(&tmp, out_path) {
@@ -414,7 +404,7 @@ impl Delta {
 /// Construit un patch de `base` vers `target` (blocs de [`BLOCK`] identifiés par leur SHA-256).
 pub fn create(base: &[u8], target: &[u8]) -> Result<Vec<u8>> {
     if target.len() as u64 > MAX_OUT {
-        return Err(Error::bad("IBDELTA1: cible au-delà du plafond"));
+        return Err(Error::bad("IBDELTA1: target over the limit"));
     }
     // index des blocs de la base par empreinte
     let mut index: std::collections::HashMap<[u8; 32], Vec<usize>> =
@@ -462,7 +452,7 @@ pub fn create(base: &[u8], target: &[u8]) -> Result<Vec<u8>> {
     flush(&mut pending, &mut ops);
     if ops.len() > MAX_OPS as usize {
         return Err(Error::bad(format!(
-            "IBDELTA1: {} opérations, plafond {MAX_OPS}",
+            "IBDELTA1: {} operations, limit {MAX_OPS}",
             ops.len()
         )));
     }
@@ -539,7 +529,7 @@ mod tests {
         p.extend_from_slice(&[0u8; 32]);
         p.extend_from_slice(&1u32.to_le_bytes());
         let e = Delta::parse(&p).unwrap_err().to_string();
-        assert!(e.contains("plafond"), "{e}");
+        assert!(e.contains("limit"), "{e}");
     }
 
     #[test]
@@ -565,7 +555,7 @@ mod tests {
         p.extend_from_slice(&64u64.to_le_bytes());
         let d = Delta::parse(&p).unwrap();
         let e = d.apply(&base, &p).unwrap_err().to_string();
-        assert!(e.contains("hors des 1024 octets"), "{e}");
+        assert!(e.contains("outside the 1024 base bytes"), "{e}");
     }
 
     #[test]
@@ -606,7 +596,7 @@ mod tests {
         patch[16] ^= 0x01;
         let d = Delta::parse(&patch).unwrap();
         let e = d.apply(&base, &patch).unwrap_err().to_string();
-        assert!(e.contains("SHA-256 annoncé"), "{e}");
+        assert!(e.contains("declared SHA-256"), "{e}");
     }
 
     #[test]
@@ -705,7 +695,7 @@ mod tests {
         let e = Delta::apply_file(&pp, &bp, &good, target.len() as u64)
             .unwrap_err()
             .to_string();
-        assert!(e.contains("plafond"), "{e}");
+        assert!(e.contains("limit"), "{e}");
         // le flux lit opération par opération : une queue en trop n'est jamais lue
         let op = dir.join("out.dylib");
         Delta::apply_files(&pp, &bp, &op, &good, target.len() as u64).unwrap();

@@ -1277,7 +1277,7 @@
 "Sélecteur" = "Picker";
 "Sérieux" = "Serious";
 "TV : rendu plus net, plus gourmand en GPU" = "TV: sharper rendering, higher GPU load";
-"Ta manette est branchée. L'engrenage ouvre le menu du jeu." = "Your controller is connected. The gear opens the game menu.";
+"Ta manette est branchée. Le bouton réglages ouvre le menu du jeu." = "Your controller is connected. The settings button opens the game menu.";
 "Tables plus récentes" = "Newer tables";
 "Tactile" = "Tap";
 "Taille" = "Size";

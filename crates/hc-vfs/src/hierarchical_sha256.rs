@@ -87,7 +87,7 @@ pub fn hash_type_name(t: u8) -> &'static str {
         4 => "AutoSha3",
         5 => "HierarchicalSha3256",
         6 => "HierarchicalIntegritySha3",
-        _ => "inconnu",
+        _ => "unknown",
     }
 }
 
@@ -163,23 +163,21 @@ impl fmt::Display for Error {
             Error::TooShort { need, got } => {
                 write!(
                     f,
-                    "HierarchicalSha256: fs-header de {got} octets, {need} requis"
+                    "HierarchicalSha256: fs-header of {got} bytes, {need} required"
                 )
             }
             Error::NotHierarchicalSha256 { hash_type } => write!(
                 f,
-                "HierarchicalSha256: HashType {hash_type} ({}) — la section n'est pas protégée par \
-                 HierarchicalSha256",
+                "HierarchicalSha256: HashType {hash_type} ({}) — the section is not protected by HierarchicalSha256",
                 hash_type_name(*hash_type)
             ),
             Error::LayerCount(n) => write!(
                 f,
-                "HierarchicalSha256: {n} couches déclarées, {LAYER_COUNT} attendues (table + données)"
+                "HierarchicalSha256: {n} layers declared, {LAYER_COUNT} expected (table + data)"
             ),
             Error::BlockSize(n) => write!(
                 f,
-                "HierarchicalSha256: taille de bloc {n:#x} (nulle, non puissance de deux ou plus de \
-                 {MAX_BLOCK_SIZE:#x})"
+                "HierarchicalSha256: block size {n:#x} (zero, not a power of two or over {MAX_BLOCK_SIZE:#x})"
             ),
             Error::Region {
                 layer,
@@ -188,7 +186,7 @@ impl fmt::Display for Error {
                 why,
             } => write!(
                 f,
-                "HierarchicalSha256: couche {layer} (0x{offset:x}+0x{size:x}) : {why}"
+                "HierarchicalSha256: layer {layer} (0x{offset:x}+0x{size:x}): {why}"
             ),
             Error::TableTooShort {
                 table,
@@ -196,7 +194,7 @@ impl fmt::Display for Error {
                 need,
             } => write!(
                 f,
-                "HierarchicalSha256: table de 0x{table:x} octets pour {blocks} blocs (0x{need:x} requis)"
+                "HierarchicalSha256: table of 0x{table:x} bytes for {blocks} blocks (0x{need:x} required)"
             ),
             Error::MasterMismatch {
                 table_offset,
@@ -205,8 +203,7 @@ impl fmt::Display for Error {
                 stored,
             } => write!(
                 f,
-                "HierarchicalSha256: master recalculé {} (table, couche 0, 0x{table_offset:x}+0x{table_len:x}) \
-                 != master du fs-header {}",
+                "HierarchicalSha256: recomputed master {} (table, layer 0, 0x{table_offset:x}+0x{table_len:x}) != fs-header master {}",
                 hex(computed),
                 hex(stored)
             ),
@@ -219,15 +216,14 @@ impl fmt::Display for Error {
                 stored,
             } => write!(
                 f,
-                "HierarchicalSha256: couche {layer} bloc {block} (offset 0x{offset:x}, 0x{len:x} octets) : \
-                 sha256 {} != table de la couche {} {}",
+                "HierarchicalSha256: layer {layer} block {block} (offset 0x{offset:x}, 0x{len:x} bytes): sha256 {} != table of layer {} {}",
                 hex(computed),
                 layer - 1,
                 hex(stored)
             ),
             Error::Read { offset, len, why } => write!(
                 f,
-                "HierarchicalSha256: lecture de 0x{offset:x}+0x{len:x} : {why}"
+                "HierarchicalSha256: read of 0x{offset:x}+0x{len:x}: {why}"
             ),
         }
     }
@@ -312,7 +308,7 @@ impl HierarchicalSha256 {
                     layer,
                     offset: r.offset,
                     size: r.size,
-                    why: "vide".into(),
+                    why: "empty".into(),
                 });
             }
             if r.offset
@@ -323,7 +319,7 @@ impl HierarchicalSha256 {
                     layer,
                     offset: r.offset,
                     size: r.size,
-                    why: format!("hors de la section (0x{section_len:x} octets)"),
+                    why: format!("outside the section (0x{section_len:x} bytes)"),
                 });
             }
         }
@@ -334,7 +330,7 @@ impl HierarchicalSha256 {
                 offset: data.offset,
                 size: data.size,
                 why: format!(
-                    "chevauche la table (0x{:x}+0x{:x})",
+                    "overlaps the table (0x{:x}+0x{:x})",
                     table.offset, table.size
                 ),
             });
@@ -352,7 +348,7 @@ impl HierarchicalSha256 {
                 layer: 0,
                 offset: table.offset,
                 size: table.size,
-                why: format!("table de plus de 0x{MAX_TABLE:x} octets, refusée"),
+                why: format!("table of more than 0x{MAX_TABLE:x} bytes, refused"),
             });
         }
         Ok(())
@@ -578,7 +574,7 @@ mod tests {
             other => panic!("{other}"),
         }
         let text = err.to_string();
-        assert!(text.contains("couche 1 bloc 2 (offset 0x600"), "{text}");
+        assert!(text.contains("layer 1 block 2 (offset 0x600"), "{text}");
     }
 
     #[test]

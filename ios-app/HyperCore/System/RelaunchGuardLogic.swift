@@ -57,20 +57,20 @@ enum RelaunchGuardLogic {
         let tid = m.titleID.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard isValidTitleID(tid) else { return .invalid }
         if m.attempts > maxAttempts || m.attempts < 1 {
-            return .refusedLoop(reason: "tentatives dépassées")
+            return .refusedLoop(reason: "too many attempts")
         }
         if previousRunAbnormal {
-            return .refusedLoop(reason: "le lancement précédent s'est terminé anormalement")
+            return .refusedLoop(reason: "the previous launch ended abnormally")
         }
         let age = now - m.armedAt
         if age > maxAgeSeconds || age < -maxFutureSkewSeconds {
             return .expired
         }
         if buildRunning {
-            return .deferred(reason: "un build est en cours")
+            return .deferred(reason: "a build is running")
         }
         if !isPlayable {
-            return .deferred(reason: "jeu non prêt à démarrer")
+            return .deferred(reason: "game not ready to start")
         }
         return .launch(titleID: tid)
     }

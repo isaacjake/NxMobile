@@ -96,7 +96,7 @@ enum ShaderPackTransfer {
         let part = FileManager.default.temporaryDirectory.appendingPathComponent("\(tid).shaders.tar.part")
         if FileManager.default.fileExists(atPath: dest.path) { return true }
 
-        log("shader pack mirror: recherche de \(tid).shaders.tar (\(chain))…")
+        log("shader pack mirror: looking for \(tid).shaders.tar (\(chain))…")
         let fm = FileManager.default
         var moved = false
         defer { if !moved { try? fm.removeItem(at: part) } }
@@ -109,31 +109,31 @@ enum ShaderPackTransfer {
                     .lowercased(),
                   expected.count == 64, expected.utf8.allSatisfy({ ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) })
             else {
-                log("[RED] shader pack mirror: fichier .sha256 absent ou invalide pour \(tid), pack ignoré")
+                log("[RED] shader pack mirror: .sha256 file missing or invalid for \(tid), pack ignored")
                 return false
             }
             try? fm.removeItem(at: part)
             switch try await PackDownload.fetch(tarURL, to: part, limit: maxPackBytes) {
             case .ok: break
             case .missing:
-                log("shader pack mirror: aucun pack disponible pour \(tid)")
+                log("shader pack mirror: no pack available for \(tid)")
                 return false
             case .tooBig:
-                log("[RED] shader pack mirror: pack trop gros pour \(tid), ignoré")
+                log("[RED] shader pack mirror: pack too big for \(tid), ignored")
                 return false
             }
             let got = try sha256Hex(of: part)
             guard got == expected else {
-                log("[RED] shader pack mirror: empreinte SHA-256 invalide pour \(tid)")
+                log("[RED] shader pack mirror: invalid SHA-256 fingerprint for \(tid)")
                 return false
             }
             try? fm.removeItem(at: dest)
             try fm.moveItem(at: part, to: dest)
             moved = true
-            log("shader pack mirror: \(tid).shaders.tar téléchargé — installation au stage 3")
+            log("shader pack mirror: \(tid).shaders.tar downloaded — installed at stage 3")
             return true
         } catch {
-            log("shader pack mirror: téléchargement ignoré (\(error.localizedDescription))")
+            log("shader pack mirror: download skipped (\(error.localizedDescription))")
             return false
         }
     }

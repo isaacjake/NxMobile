@@ -48,7 +48,7 @@ final class GameLifecycle {
         if event == .foreground { backgrounded = false }
         // Before the boot has loaded the host there is no game to tell (`dm_host_probe_boot` is in every host).
         guard Self.sym("dm_host_probe_boot") != nil else { return }
-        RunJournal.app("cycle de vie du jeu : \(Self.label(event))")
+        RunJournal.app("game life cycle: \(Self.label(event))")
         for call in GameLifecycleLogic.calls(for: event) { perform(call) }
     }
 
@@ -85,7 +85,7 @@ final class GameLifecycle {
         task = app.beginBackgroundTask(withName: "game save", expirationHandler: end)
         DispatchQueue.global(qos: .utility).async {
             // a Quit may have torn the host down since the block was queued: its pointer is not called any more
-            if ibuilder_host_torn_down() == 0, flush(20_000) == 0 { RunJournal.app("cycle de vie du jeu : la sauvegarde n'est pas partie avant la suspension") }
+            if ibuilder_host_torn_down() == 0, flush(20_000) == 0 { RunJournal.app("game life cycle: the save was not sent before the suspension") }
             DispatchQueue.main.async(execute: end)
         }
     }
@@ -96,9 +96,9 @@ final class GameLifecycle {
 
     private static func label(_ e: GameSceneEvent) -> String {
         switch e {
-        case .resignActive: return "inactif"
-        case .background: return "arrière-plan (GPU suspendu)"
-        case .foreground: return "retour au premier plan (GPU repris)"
+        case .resignActive: return "inactive"
+        case .background: return "background (GPU suspended)"
+        case .foreground: return "back to the foreground (GPU resumed)"
         case .active: return "actif"
         }
     }

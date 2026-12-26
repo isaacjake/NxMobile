@@ -137,12 +137,12 @@ enum SaveVault {
 
         var description: String {
             switch self {
-            case .notADirectory(let p): "pas un dossier : \(p)"
-            case .unsafePath(let p): "chemin refusé : \(p)"
-            case .missingBlob(let p): "contenu absent : \(p)"
-            case .corruptBlob(let p): "contenu abîmé : \(p)"
-            case .walk(let p): "lecture impossible : \(p)"
-            case .changedDuringMigration(let p): "copie modifiée pendant la migration : \(p)"
+            case .notADirectory(let p): "not a folder: \(p)"
+            case .unsafePath(let p): "path refused: \(p)"
+            case .missingBlob(let p): "content missing: \(p)"
+            case .corruptBlob(let p): "damaged content: \(p)"
+            case .walk(let p): "could not read: \(p)"
+            case .changedDuringMigration(let p): "copy changed during the migration: \(p)"
             case .io(let p): p
             }
         }
@@ -566,8 +566,8 @@ enum SaveVault {
     /// mtime.  `verify`: each written file is hashed again.  On any failure the partial `dest` is removed.
     static func materialize(_ manifest: Manifest, from store: Store, into dest: URL, verify: Bool) throws {
         let fm = FileManager.default
-        guard let entries = manifest.entries else { throw VaultError.io("manifest sans contenu") }
-        guard !fm.fileExists(atPath: dest.path) else { throw VaultError.io("destination déjà là : \(dest.lastPathComponent)") }
+        guard let entries = manifest.entries else { throw VaultError.io("manifest without content") }
+        guard !fm.fileExists(atPath: dest.path) else { throw VaultError.io("destination already there: \(dest.lastPathComponent)") }
         do {
             try fm.createDirectory(at: dest, withIntermediateDirectories: true)
             for d in (manifest.dirs ?? []).sorted() {
@@ -696,10 +696,10 @@ enum SaveVault {
                 guard snap.legacyPayload else { return .alreadyDeduplicated }
                 // committed before: the blobs were verified then; check they are all still there before the copy goes
                 do { try verifyBlobs(m.entries!, in: store, full: false) } catch { return .skipped("\(error)") }
-                return dropPayload(snap) ? .cleaned : .skipped("copie ancienne non retirée")
+                return dropPayload(snap) ? .cleaned : .skipped("old copy not removed")
             }
-            guard snap.legacyPayload else { return .skipped("ni manifest ni copie") }
-            guard !snap.manifestUnreadable else { return .skipped("manifest illisible") }
+            guard snap.legacyPayload else { return .skipped("neither manifest nor copy") }
+            guard !snap.manifestUnreadable else { return .skipped("unreadable manifest") }
             do {
                 let tree = try ingest(snap.payload, into: store, reuse: [:])
                 try verifyBlobs(tree.entries, in: store, full: true)
@@ -716,7 +716,7 @@ enum SaveVault {
             } catch {
                 return .skipped("\(error)")
             }
-            return dropPayload(snap) ? .migrated : .skipped("copie ancienne non retirée")
+            return dropPayload(snap) ? .migrated : .skipped("old copy not removed")
         }
     }
 
@@ -834,13 +834,13 @@ enum SaveVault {
     /// Changes a snapshot's manifest (pin, label).  A legacy copy is migrated first: only a format-2 manifest carries these.
     static func updateManifest(_ dir: URL, store: Store, _ change: (inout Manifest) -> Void) throws {
         try withLock(store) {
-            guard var snap = readStored(dir) else { throw VaultError.io("snapshot absent : \(dir.lastPathComponent)") }
+            guard var snap = readStored(dir) else { throw VaultError.io("snapshot missing: \(dir.lastPathComponent)") }
             if !snap.isDeduplicated {
                 if case .skipped(let why) = migrate(snap, store: store) { throw VaultError.io(why) }
-                guard let again = readStored(dir) else { throw VaultError.io("snapshot absent : \(dir.lastPathComponent)") }
+                guard let again = readStored(dir) else { throw VaultError.io("snapshot missing: \(dir.lastPathComponent)") }
                 snap = again
             }
-            guard var m = snap.manifest, m.isDeduplicated else { throw VaultError.io("manifest illisible : \(dir.lastPathComponent)") }
+            guard var m = snap.manifest, m.isDeduplicated else { throw VaultError.io("unreadable manifest: \(dir.lastPathComponent)") }
             change(&m)
             try atomicWrite(encoder.encode(m), to: dir.appendingPathComponent("manifest.json"))
         }
@@ -904,7 +904,7 @@ enum SaveVault {
     static func restore(snapshotDir dir: URL, store: Store, live: URL, stagingParent: URL, ops: SwapOps = .real) -> RestoreOutcome {
         withLock(store) {
             let fm = FileManager.default
-            guard let snap = readStored(dir) else { return .unreadable("snapshot absent") }
+            guard let snap = readStored(dir) else { return .unreadable("snapshot missing") }
             let staging = stagingParent.appendingPathComponent(".restauration-\(UUID().uuidString)", isDirectory: true)
             do {
                 if let m = snap.manifest, m.isDeduplicated {
@@ -912,7 +912,7 @@ enum SaveVault {
                 } else if snap.legacyPayload {
                     try fm.copyItem(at: snap.payload, to: staging)
                 } else {
-                    return .unreadable("manifest illisible")
+                    return .unreadable("unreadable manifest")
                 }
             } catch {
                 try? fm.removeItem(at: staging)
@@ -926,14 +926,14 @@ enum SaveVault {
     /// materialized into a new folder under `scratchParent` that the caller removes (`temporary`).
     static func readableFolder(snapshotDir dir: URL, store: Store, scratchParent: URL) throws -> (folder: URL, temporary: URL?) {
         try withLock(store) {
-            guard let snap = readStored(dir) else { throw VaultError.io("snapshot absent : \(dir.lastPathComponent)") }
+            guard let snap = readStored(dir) else { throw VaultError.io("snapshot missing: \(dir.lastPathComponent)") }
             if let m = snap.manifest, m.isDeduplicated {
                 let holder = scratchParent.appendingPathComponent("snapshot-\(UUID().uuidString)", isDirectory: true)
                 let folder = holder.appendingPathComponent("save", isDirectory: true)
                 do { try materialize(m, from: store, into: folder, verify: false) } catch { try? FileManager.default.removeItem(at: holder); throw error }
                 return (folder, holder)
             }
-            guard snap.legacyPayload else { throw VaultError.io("manifest illisible : \(dir.lastPathComponent)") }
+            guard snap.legacyPayload else { throw VaultError.io("unreadable manifest: \(dir.lastPathComponent)") }
             return (snap.payload, nil)
         }
     }

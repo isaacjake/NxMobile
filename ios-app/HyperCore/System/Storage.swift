@@ -587,21 +587,21 @@ enum Saves {
             switch try SaveVault.takeSnapshot(live: source, store: store, titleID: titleID, origin: origin.rawValue, label: label,
                                               skipIfUnchanged: origin == .auto, app: appVersion) {
             case .unchanged:
-                RunJournal.app("sauvegarde inchangée : pas de nouvelle copie (\(titleID))")
+                RunJournal.app("save unchanged: no new copy (\(titleID))")
                 return .unchanged
             case .created(let folder, _):
                 if origin == .auto {
                     let removed = SaveVault.applyRetention(store)
-                    RunJournal.app("copie auto de la sauvegarde (\(titleID)) ; \(removed) ancienne(s) copie(s) auto retirée(s) par la règle de conservation")
+                    RunJournal.app("automatic copy of the save (\(titleID)); \(removed) old automatic copies removed by the retention rule")
                 }
                 guard let made = SaveVault.readStored(store.root.appendingPathComponent(folder, isDirectory: true)).map({ make($0, titleID: titleID) }) else {
-                    RunJournal.app("copie de la sauvegarde illisible après écriture (\(titleID)) : \(folder)")
+                    RunJournal.app("save copy unreadable after writing (\(titleID)): \(folder)")
                     return .failed(String(localized: "la copie a été écrite mais ne se relit pas"))
                 }
                 return .made(made)
             }
         } catch {
-            RunJournal.app("copie de la sauvegarde impossible (\(titleID)) : \(error)")
+            RunJournal.app("could not copy the save (\(titleID)): \(error)")
             return .failed(error.localizedDescription)
         }
     }
@@ -651,18 +651,18 @@ enum Saves {
         let outcome = SaveVault.restore(snapshotDir: snap.url, store: store(for: snap.titleID), live: live, stagingParent: gameDir)
         switch outcome {
         case .unreadable(let why):
-            RunJournal.app("restauration refusée (\(snap.titleID)/\(snap.folder)) : \(why)")
+            RunJournal.app("restore refused (\(snap.titleID)/\(snap.folder)): \(why)")
             return Outcome(ok: false, message: String(localized: "Snapshot illisible ou abîmé : rien n'a été remplacé."))
         case .swap(.liveIntact):
             return Outcome(ok: false, message: String(localized: "Remplacement de save impossible."))
         case .swap(.liveAside(let aside)):
-            RunJournal.app("restauration : l'ancienne sauvegarde de \(snap.titleID) est restée dans \(aside.lastPathComponent)")
+            RunJournal.app("restore: the old save of \(snap.titleID) stayed in \(aside.lastPathComponent)")
             let stamp = before.map { humanStamp.string(from: $0.date) } ?? "?"
             return Outcome(ok: false, message: String(localized: "Remplacement de la sauvegarde impossible : restaure le snapshot avant-restauration du \(stamp)."))
         case .swap(.swapped):
             break
         }
-        RunJournal.app("sauvegarde restaurée (\(snap.titleID)) depuis \(snap.folder)")
+        RunJournal.app("save restored (\(snap.titleID)) from \(snap.folder)")
         let stamp = humanStamp.string(from: snap.date)
         let message = before.map { String(localized: "Sauvegarde restaurée depuis le \(stamp) · état précédent conservé (\($0.folder))") }
             ?? String(localized: "Sauvegarde restaurée depuis le \(stamp)")
@@ -710,7 +710,7 @@ enum Saves {
             _ = try? SaveVault.updateManifest(dir, store: store) { $0.origin = Origin.auto.rawValue; $0.pinned = nil }
         }
         setActiveProfile(titleID, n)
-        RunJournal.app("profil de sauvegarde « \(n) » enregistré (\(titleID))")
+        RunJournal.app("save profile “\(n)” saved (\(titleID))")
         return Outcome(ok: true, message: String(localized: "Profil « \(n) » enregistré."))
     }
 
@@ -730,7 +730,7 @@ enum Saves {
         let r = restore(snap)
         guard r.ok else { return r }
         setActiveProfile(titleID, target.name)
-        RunJournal.app("profil de sauvegarde « \(target.name) » chargé (\(titleID))")
+        RunJournal.app("save profile “\(target.name)” loaded (\(titleID))")
         return Outcome(ok: true, message: String(localized: "Profil « \(target.name) » chargé."))
     }
 
@@ -754,7 +754,7 @@ enum Saves {
             try? fm.removeItem(at: aside)   // its content is in the vault now
         }
         setActiveProfile(titleID, nil)
-        RunJournal.app("nouvelle partie sur une sauvegarde vide (\(titleID))")
+        RunJournal.app("new game on an empty save (\(titleID))")
         return Outcome(ok: true, message: String(localized: "Sauvegarde vide : le jeu repart de zéro. Enregistre-la comme profil quand tu veux."))
     }
 
@@ -813,8 +813,8 @@ enum Saves {
         return await Task.detached(priority: .utility) {
             let r = SaveVault.migrateAll(store)
             if r.migrated + r.cleaned > 0 || !r.skipped.isEmpty {
-                RunJournal.app("snapshots de \(titleID) dédupliqués : \(r.migrated) migré(s), \(r.cleaned) nettoyé(s)"
-                               + (r.skipped.isEmpty ? "" : " ; laissés tels quels : \(r.skipped.joined(separator: " | "))"))
+                RunJournal.app("snapshots of \(titleID) deduplicated: \(r.migrated) migrated, \(r.cleaned) cleaned"
+                               + (r.skipped.isEmpty ? "" : "; left as they are: \(r.skipped.joined(separator: " | "))"))
             }
             SaveVault.gc(store)
             return r
@@ -856,12 +856,12 @@ enum Saves {
                 guard hasLive || fm.fileExists(atPath: job.store.root.path) else { continue }
                 let r = SaveVault.migrateAll(job.store)
                 if r.migrated + r.cleaned > 0 || !r.skipped.isEmpty {
-                    RunJournal.app("snapshots de \(job.id) dédupliqués : \(r.migrated) migré(s), \(r.cleaned) nettoyé(s)"
-                                   + (r.skipped.isEmpty ? "" : " ; laissés tels quels : \(r.skipped.joined(separator: " | "))"))
+                    RunJournal.app("snapshots of \(job.id) deduplicated: \(r.migrated) migrated, \(r.cleaned) cleaned"
+                                   + (r.skipped.isEmpty ? "" : "; left as they are: \(r.skipped.joined(separator: " | "))"))
                 }
                 if hasLive, !cancel.isSet,
                    case .created? = try? SaveVault.takeSnapshot(live: job.live, store: job.store, titleID: job.id, origin: Origin.auto.rawValue,
-                                                                label: nil, skipIfUnchanged: true, app: app, note: "après la partie") {
+                                                                label: nil, skipIfUnchanged: true, app: app, note: "after playing") {
                     made += 1
                 }
                 if fm.fileExists(atPath: job.store.root.path) {
@@ -869,7 +869,7 @@ enum Saves {
                     SaveVault.gc(job.store)
                 }
             }
-            if made > 0 { RunJournal.app("lancement : \(made) copie(s) auto de sauvegarde (changée depuis la dernière copie)") }
+            if made > 0 { RunJournal.app("launch: \(made) automatic save copies (changed since the last copy)") }
         }
     }
 
@@ -940,7 +940,7 @@ enum Saves {
         guard fm.fileExists(atPath: zipURL.path, isDirectory: &isDir), !isDir.boolValue else {
             return ArchiveExport(url: nil, message: String(localized: "Export impossible."))
         }
-        RunJournal.app("export zip sauvegarde : \(resolvedName) → \(zipURL.lastPathComponent) (\(said))")
+        RunJournal.app("save zip export: \(resolvedName) → \(zipURL.lastPathComponent) (\(said))")
         return ArchiveExport(
             url: zipURL,
             message: String(localized: "Exportée : \(zipURL.lastPathComponent) (Fichiers › iBuilderNX › Exports)")

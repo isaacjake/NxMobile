@@ -83,7 +83,7 @@ struct ModsSheet: View {
             Button("Supprimer", role: .destructive) {
                 if let m = deleting {
                     if let why = Mods.delete(titleId: titleId, mod: m.name) { report = (String(localized: "Non supprimé"), why) }
-                    else { RunJournal.app("mods : \(m.name) supprimé") }
+                    else { RunJournal.app("mods: \(m.name) deleted") }
                     reload()
                 }
                 deleting = nil
@@ -182,7 +182,7 @@ struct ModsSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
                 Toggle(isOn: Binding(get: { mod.enabled }, set: { on in
-                    apply("mod", mod, nil, on, label: "\(mod.name) \(on ? "activé" : "désactivé")")
+                    apply("mod", mod, nil, on, label: "\(mod.name) \(on ? "on" : "off")")
                 })) {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
@@ -202,12 +202,12 @@ struct ModsSheet: View {
             }
             ForEach(Array(mod.patches.enumerated()), id: \.element.id) { j, p in
                 switchRow(String(localized: "Patch : \(p.name)"), subtitle: nil, on: p.on, id: "patch-switch-\(index)-\(j)") { on in
-                    apply("patch", mod, p.name, on, label: "\(mod.name), patch « \(p.name) » \(on ? "activé" : "désactivé")")
+                    apply("patch", mod, p.name, on, label: "\(mod.name), patch “\(p.name)” \(on ? "on" : "off")")
                 }.padding(.leading, 12)
             }
             ForEach(Array(mod.cheats.enumerated()), id: \.element.id) { j, c in
                 switchRow(String(localized: "Cheat : \(c.name)"), subtitle: nil, on: c.on, id: "cheat-switch-\(index)-\(j)") { on in
-                    apply("cheat", mod, c.name, on, label: "\(mod.name), cheat « \(c.name) » \(on ? "activé" : "désactivé")")
+                    apply("cheat", mod, c.name, on, label: "\(mod.name), cheat “\(c.name)” \(on ? "on" : "off")")
                 }.padding(.leading, 12)
             }
             Divider().overlay(Theme.line)
@@ -343,13 +343,13 @@ struct ModsSheet: View {
                 importing = false
                 switch outcome {
                 case .success(let r):
-                    RunJournal.app("mods : \(url.lastPathComponent) : \(r.kept) fichier(s) gardé(s) dans \(r.mods.joined(separator: ", "))"
+                    RunJournal.app("mods: \(url.lastPathComponent): \(r.kept) file(s) kept in \(r.mods.joined(separator: ", "))"
                                    + (r.notes.isEmpty ? "" : " (\(r.notes.joined(separator: " ; ")))"))
                     let mods = r.mods.joined(separator: ", ")
                     let kept = r.kept == 1 ? String(localized: "\(mods) : 1 fichier gardé.") : String(localized: "\(mods) : \(r.kept) fichiers gardés.")
                     report = (String(localized: "Ajouté"), kept + r.notes.map { "\n• " + $0 }.joined())
                 case .failure(let e):
-                    RunJournal.app("mods : \(url.lastPathComponent) non ajouté : \(e.message)")
+                    RunJournal.app("mods: \(url.lastPathComponent) not added: \(e.message)")
                     report = (String(localized: "Non ajouté"), e.message)
                 }
                 reload()

@@ -156,13 +156,13 @@ fn what_the_rule_refuses_is_not_booted() {
         (
             stamp(""),
             vec![format!("b-{OLD}.img"), format!("b-{NEW}.img")],
-            "plusieurs versions",
+            "several versions",
         ),
         // an unstamped framework
         (
             "game=G.nsp\n".to_string(),
             vec![format!("b-{OLD}.img")],
-            "suivi des versions",
+            "versions were tracked",
         ),
     ];
     for (st, libs, why) in cases {

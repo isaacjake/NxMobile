@@ -203,7 +203,7 @@ impl RemoteRangeCache {
                 if took > limit {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::TimedOut,
-                        format!("bloc {blk} en {took:?} (limite {limit:?})"),
+                        format!("block {blk} in {took:?} (limit {limit:?})"),
                     ));
                 }
             }

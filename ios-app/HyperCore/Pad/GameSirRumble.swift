@@ -136,14 +136,14 @@ final class GameSirRumble: NSObject, StreamDelegate {
             setSink(0, Self.sink)
             installed = true
             startReports()
-            RunJournal.app("vibrations : \(pad.manufacturer) \(pad.modelNumber) par son protocole (\(Self.protocolName)), joueur 1")
+            RunJournal.app("rumble: \(pad.manufacturer) \(pad.modelNumber) through its own protocol (\(Self.protocolName)), player 1")
         } else if pad == nil, installed {
             setSink(0, nil)
             installed = false
             stopAndClose()
             reportTimer?.invalidate()
             reportTimer = nil
-            RunJournal.app("vibrations : manette GameSir déconnectée, le joueur 1 revient aux vibrations du moteur")
+            RunJournal.app("rumble: GameSir controller disconnected, player 1 goes back to the engine's rumble")
         }
     }
 
@@ -159,7 +159,7 @@ final class GameSirRumble: NSObject, StreamDelegate {
             let packets = self.statPackets, read = self.bytesRead
             self.statPackets = 0; self.bytesRead = 0
             if levels == 0 && packets == 0 && read == 0 { return }
-            RunJournal.app("vibrations : 3 s — \(levels) niveau(x) reçus du moteur (\(nonZero) non nuls, max \(peak)/255), \(packets) paquet(s) écrits, \(read) octet(s) lus de la manette, session \(self.session != nil ? "ouverte" : "fermée")")
+            RunJournal.app("rumble: 3 s — \(levels) level(s) received from the engine (\(nonZero) non-zero, max \(peak)/255), \(packets) packet(s) written, \(read) byte(s) read from the controller, session \(self.session != nil ? "open" : "closed")")
         }
         RunLoop.main.add(t, forMode: .common)
         reportTimer = t
@@ -209,7 +209,7 @@ final class GameSirRumble: NSObject, StreamDelegate {
         guard appActive, let pad = accessory() else { return false }
         guard let s = EASession(accessory: pad, forProtocol: Self.protocolName),
               let input = s.inputStream, let output = s.outputStream else {
-            RunJournal.app("vibrations : session \(Self.protocolName) refusée par la manette")
+            RunJournal.app("rumble: session \(Self.protocolName) refused by the controller")
             return false
         }
         let streams: [Stream] = [input, output]
@@ -252,7 +252,7 @@ final class GameSirRumble: NSObject, StreamDelegate {
                 output.write(buf.baseAddress! + writingOffset, maxLength: packet.count - writingOffset)
             }
             if n <= 0 {
-                RunJournal.app("vibrations : écriture vers la manette refusée (\(n))")
+                RunJournal.app("rumble: write to the controller refused (\(n))")
                 closeSession()
                 return
             }
@@ -263,7 +263,7 @@ final class GameSirRumble: NSObject, StreamDelegate {
                 statPackets += 1
                 if packetsLogged < 4 {
                     packetsLogged += 1
-                    RunJournal.app("vibrations : paquet écrit vers la manette : \(Self.hex(packet))")
+                    RunJournal.app("rumble: packet written to the controller: \(Self.hex(packet))")
                 }
             }
         }
@@ -289,18 +289,18 @@ final class GameSirRumble: NSObject, StreamDelegate {
             while input.hasBytesAvailable {
                 let n = input.read(&buf, maxLength: buf.count)
                 if n <= 0 { break }
-                if bytesRead == 0 && packetsLogged < 4 { RunJournal.app("vibrations : la manette a envoyé : \(Self.hex(Array(buf[0..<n])))") }
+                if bytesRead == 0 && packetsLogged < 4 { RunJournal.app("rumble: the controller sent: \(Self.hex(Array(buf[0..<n])))") }
                 bytesRead += n
             }
         case .openCompleted:
-            RunJournal.app("vibrations : flux \(aStream is OutputStream ? "sortie" : "entrée") ouvert")
+            RunJournal.app("rumble: stream \(aStream is OutputStream ? "output" : "input") open")
         case .hasSpaceAvailable:
             flush()
         case .errorOccurred:
-            RunJournal.app("vibrations : erreur du flux \(aStream is OutputStream ? "sortie" : "entrée") : \(aStream.streamError.map { "\($0)" } ?? "inconnue"), session fermée")
+            RunJournal.app("rumble: stream error \(aStream is OutputStream ? "output" : "input"): \(aStream.streamError.map { "\($0)" } ?? "unknown"), session closed")
             closeSession()
         case .endEncountered:
-            RunJournal.app("vibrations : la manette a fermé le flux \(aStream is OutputStream ? "sortie" : "entrée"), session fermée")
+            RunJournal.app("rumble: the controller closed the stream \(aStream is OutputStream ? "output" : "input"), session closed")
             closeSession()
         default:
             break

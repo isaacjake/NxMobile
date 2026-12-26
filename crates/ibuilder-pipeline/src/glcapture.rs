@@ -412,7 +412,7 @@ mod tests {
         }
         let got: Vec<String> = captures(&d).into_iter().collect();
         assert_eq!(got, ["0123abcd0123abcd.frag", "0123abcd0123abcd.vert"]);
-        assert!(captures(&d.join("absent")).is_empty());
+        assert!(captures(&d.join("missing")).is_empty());
         let _ = fs::remove_dir_all(&d);
     }
 

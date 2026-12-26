@@ -22,7 +22,7 @@ import UIKit
 /// (`audio_session_policy.h`: Playback, mix only when the switch is truthy).
 enum GameAudioSession {
     /// The line that was logged last, for the diagnostics.
-    private(set) static var lastLine = "session audio : pas encore configurée"
+    private(set) static var lastLine = "audio session: not configured yet"
 
     /// Configures and activates the shared session; returns the line it logged.  Main thread.  Safe to call again.
     @discardableResult
@@ -32,13 +32,13 @@ enum GameAudioSession {
         let mix = Self.mixWanted
         do {
             try session.setCategory(.playback, mode: .default, options: mix ? [.mixWithOthers] : [])
-        } catch { problems += " [ROUGE] catégorie : \(error.localizedDescription)" }
+        } catch { problems += " [RED] category: \(error.localizedDescription)" }
         try? session.setPreferredSampleRate(48_000)
         do { try session.setPreferredIOBufferDuration(0.005) }
-        catch { problems += " [ROUGE] durée du tampon E/S : \(error.localizedDescription)" }
+        catch { problems += " [RED] I/O buffer duration: \(error.localizedDescription)" }
         do { try session.setActive(true) }
-        catch { problems += " [ROUGE] activation : \(error.localizedDescription)" }
-        let line = String(format: "session audio : %.0f Hz, tampon E/S %.2f ms (demandé : 5 ms), %ld canal(aux) de sortie, mélange %@%@",
+        catch { problems += " [RED] activation: \(error.localizedDescription)" }
+        let line = String(format: "audio session: %.0f Hz, I/O buffer %.2f ms (requested: 5 ms), %ld output channel(s), mixing %@%@",
                           session.sampleRate, session.ioBufferDuration * 1000, session.outputNumberOfChannels, mix ? "oui" : "non", problems)
         lastLine = line
         NSLog("[audio] %@", line)

@@ -126,22 +126,22 @@ final class SideStoreCertImport: ObservableObject {
         lastSuccess = false
         setPendingDeadline(nil)
         guard let url = Self.requestURL(for: store) else {
-            Self.onAutoImportLog?("\(store.name) 1 tap : URL de demande invalide")
+            Self.onAutoImportLog?("\(store.name) 1 tap: invalid request URL")
             lastMessage = String(localized: "URL \(store.name) invalide.")
             return
         }
         defaults.set(store.rawValue, forKey: Self.pendingStoreKey)
         setPendingDeadline(now.addingTimeInterval(Self.pendingRequestLifetime))
-        Self.onAutoImportLog?("\(store.name) 1 tap : demande d'export envoyée (fenêtre 10 min)")
+        Self.onAutoImportLog?("\(store.name) 1 tap: export request sent (10 min window)")
         #if canImport(UIKit)
         UIApplication.shared.open(url) { [weak self] ok in
             guard let self else { return }
             if ok {
-                Self.onAutoImportLog?("\(store.name) 1 tap : \(store.name) ouvert")
+                Self.onAutoImportLog?("\(store.name) 1 tap : \(store.name) opened")
                 return
             }
             self.setPendingDeadline(nil)
-            Self.onAutoImportLog?("\(store.name) 1 tap : impossible d'ouvrir \(store.name)")
+            Self.onAutoImportLog?("\(store.name) 1 tap: could not open \(store.name)")
             self.lastSuccess = false
             self.lastMessage = String(localized: "Impossible d'ouvrir \(store.name) : vérifie qu'il est installé sur cet appareil.")
         }
@@ -248,16 +248,16 @@ final class SideStoreCertImport: ObservableObject {
         }
         guard let cert = Self.liveContainerCertificate() else {
             if automatic {
-                Self.onAutoImportLog?("import auto LiveContainer : aucun certificat trouvé (mode JIT-less non configuré ?)")
+                Self.onAutoImportLog?("LiveContainer auto import: no certificate found (JIT-less mode not set up?)")
             } else {
                 lastSuccess = false
-                Self.onAutoImportLog?("LiveContainer 1 tap : aucun certificat trouvé")
+                Self.onAutoImportLog?("LiveContainer 1 tap: no certificate found")
                 lastMessage = String(localized: "Aucun certificat trouvé dans LiveContainer : importe-le d'abord dans LiveContainer (mode JIT-less), ou importe un .p12 ici.")
             }
             return
         }
         if CertTeamCheck.rejectForStore(cert.p12, passphrase: cert.passphrase) != nil {
-            Self.onAutoImportLog?("LiveContainer \(automatic ? "auto" : "1 tap") : certificat illisible ou mot de passe incorrect")
+            Self.onAutoImportLog?("LiveContainer \(automatic ? "auto" : "1 tap"): unreadable certificate or wrong password")
             if !automatic {
                 lastSuccess = false
                 lastMessage = String(localized: "Certificat LiveContainer illisible ou mot de passe incorrect.")
@@ -270,7 +270,7 @@ final class SideStoreCertImport: ObservableObject {
         }
         if rc == 0 || rc == 1 {
             CertTeamCheck.saveMetadata(forPKCS12: cert.p12, passphrase: cert.passphrase)
-            Self.onAutoImportLog?("LiveContainer \(automatic ? "auto" : "1 tap") : certificat importé (\(cert.p12.count) octets), \(CertTeamCheck.logFacts(forPKCS12: cert.p12, passphrase: cert.passphrase))")
+            Self.onAutoImportLog?("LiveContainer \(automatic ? "auto" : "1 tap"): certificate imported (\(cert.p12.count) bytes), \(CertTeamCheck.logFacts(forPKCS12: cert.p12, passphrase: cert.passphrase))")
             lastSuccess = true
             var msg = rc == 0
                 ? String(localized: "Certificat LiveContainer importé dans le Keychain (\(cert.p12.count) octets).")
@@ -281,7 +281,7 @@ final class SideStoreCertImport: ObservableObject {
             lastMessage = msg
             NotificationCenter.default.post(name: .identityDidChange, object: nil)
         } else {
-            Self.onAutoImportLog?("LiveContainer \(automatic ? "auto" : "1 tap") : enregistrement refusé (code \(Int(rc)))")
+            Self.onAutoImportLog?("LiveContainer \(automatic ? "auto" : "1 tap"): saving refused (code \(Int(rc)))")
             if !automatic {
                 lastSuccess = false
                 lastMessage = String(localized: "Import LiveContainer refusé (code \(Int(rc))).")
@@ -295,18 +295,18 @@ final class SideStoreCertImport: ObservableObject {
         guard url.scheme?.lowercased() == Self.callbackScheme,
               url.host?.lowercased() == Self.callbackHost else { return false }
         let store = pendingStore.name
-        Self.onAutoImportLog?("\(store) 1 tap : callback reçu")
+        Self.onAutoImportLog?("\(store) 1 tap: callback received")
         // one-time: whatever this callback holds, the request it answers is used up
         let deadline = consumePendingDeadline()
         let requested = Self.acceptsCallback(pendingDeadline: deadline, now: now)
         guard requested else {
-            Self.onAutoImportLog?("\(store) 1 tap : callback refusé (aucune demande en cours ou expirée)")
+            Self.onAutoImportLog?("\(store) 1 tap: callback refused (no request in progress, or expired)")
             lastSuccess = false
             lastMessage = String(localized: "Certificat refusé : aucun import n'est en cours. Le certificat actuel est conservé ; pour en importer un, touche le bouton de ton store dans l'app.")
             return true
         }
         guard var parsed = Self.parseCallbackURL(url) else {
-            Self.onAutoImportLog?("\(store) 1 tap : réponse illisible ou certificat vide")
+            Self.onAutoImportLog?("\(store) 1 tap: unreadable response or empty certificate")
             lastSuccess = false
             lastMessage = String(localized: "Réponse \(store) illisible ou certificat vide.")
             return true
@@ -317,7 +317,7 @@ final class SideStoreCertImport: ObservableObject {
             parsed.passphrase = parsed.rawPassphrase
         }
         guard Self.isValidPKCS12(parsed.p12, passphrase: parsed.passphrase) else {
-            Self.onAutoImportLog?("\(store) 1 tap : certificat invalide ou mot de passe incorrect")
+            Self.onAutoImportLog?("\(store) 1 tap: invalid certificate or wrong password")
             lastSuccess = false
             lastMessage = String(localized: "Certificat \(store) invalide ou mot de passe incorrect.")
             return true
@@ -332,8 +332,8 @@ final class SideStoreCertImport: ObservableObject {
             lastSuccess = true
             Self.onAutoImportLog?(
                 rc == 0
-                    ? "\(store) 1 tap : certificat importé dans le Keychain (\(parsed.p12.count) octets)"
-                    : "\(store) 1 tap : certificat enregistré en stockage protégé (\(parsed.p12.count) octets)"
+                    ? "\(store) 1 tap: certificate imported into the Keychain (\(parsed.p12.count) bytes)"
+                    : "\(store) 1 tap: certificate saved in protected storage (\(parsed.p12.count) bytes)"
             )
             var msg = rc == 0
                 ? String(localized: "Certificat \(store) importé dans le Keychain (\(parsed.p12.count) octets).")
@@ -344,7 +344,7 @@ final class SideStoreCertImport: ObservableObject {
             lastMessage = msg
             NotificationCenter.default.post(name: .identityDidChange, object: nil)
         } else {
-            Self.onAutoImportLog?("\(store) 1 tap : enregistrement refusé (code \(Int(rc)))")
+            Self.onAutoImportLog?("\(store) 1 tap: saving refused (code \(Int(rc)))")
             lastSuccess = false
             lastMessage = String(localized: "Import \(store) refusé (code \(Int(rc))).")
         }
@@ -384,7 +384,7 @@ final class SideStoreCertImport: ObservableObject {
         }
         if rc == 0 || rc == 1 {
             CertTeamCheck.saveMetadata(forPKCS12: data, passphrase: passphrase)
-            onAutoImportLog?(".p12 importé à la main (\(data.count) octets), \(CertTeamCheck.logFacts(forPKCS12: data, passphrase: passphrase))")
+            onAutoImportLog?(".p12 imported by hand (\(data.count) bytes), \(CertTeamCheck.logFacts(forPKCS12: data, passphrase: passphrase))")
             var note = rc == 0
                 ? String(localized: "certificat importé")
                 : String(localized: "certificat enregistré (stockage protégé)")

@@ -93,7 +93,7 @@ struct SettingsView: View {
                             InfoRow(label: "Framework",
                                     value: ShaderBridge.frameworkPresent ? "embarqué" : "absent",
                                     tint: ShaderBridge.frameworkPresent ? Theme.ok : Theme.error)
-                            InfoRow(label: "Chargé", value: ShaderBridge.shared.loaded ? "oui" : "non",
+                            InfoRow(label: "Chargé", value: ShaderBridge.shared.loaded ? String(localized: "oui") : String(localized: "non"),
                                     tint: ShaderBridge.shared.loaded ? Theme.warn : Theme.dim)
                             InfoRow(label: "Drapeaux", value: "\(Engine.flagsCatalogue.count) connus")
                         })
@@ -608,18 +608,18 @@ struct SettingsView: View {
         app        \(build) build \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?") (\(buildID))
         device     \(model) · iOS \(ios)
         bundle id  \(s.infoPlistBundleID)
-        entitled   \(s.entitledBundleID ?? "illisible")
+        entitled   \(s.entitledBundleID ?? "unreadable")
         team       \(s.teamIdentifier ?? "-")
         codedir    \(s.codeDirectoryIdentity ?? "-")
         mismatch   \(s.hasMismatch)  wildcard \(s.isWildcard)
         increased_memory \(s.increasedMemorySummary)
         extended_addressing \(s.extendedAddressingSummary)
         prov_expiry \(s.expirationSummary ?? "-")
-        mode       \((SigningInspector.current.hasMismatch || SigningInspector.current.isWildcard) ? "copie" : "sur place")
+        mode       \((SigningInspector.current.hasMismatch || SigningInspector.current.isWildcard) ? "copy" : "in place")
         keys       \(library.keysPresent)
-        --- sélecteur ---
+        --- picker ---
         \(PickerLog.shared.text)
-        --- dernier run ---
+        --- last run ---
         \(RunJournal.tail(RunJournal.chainLog))
         """
         return LogRedactor.redact(raw)

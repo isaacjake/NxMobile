@@ -192,7 +192,7 @@ final class BuildQueue: ObservableObject {
     private func retryWhenFree(library: LibraryStore, chain: ChainRunner) {
         guard !retrying else { return }
         retrying = true
-        RunJournal.app("file : un export ou un écartement est en cours, le jeu suivant attend sa fin")
+        RunJournal.app("queue: an export or a discard is in progress, the next game waits for it to end")
         Task { [weak self] in
             while self?.autostart == true, ChainRunner.startBlocker != nil { try? await Task.sleep(nanoseconds: 2_000_000_000) }
             guard let self else { return }

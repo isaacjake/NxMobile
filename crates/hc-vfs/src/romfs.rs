@@ -66,14 +66,14 @@ pub enum RomFsError {
 impl fmt::Display for RomFsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            RomFsError::TooShort(n) => write!(f, "RomFS: en-tête tronqué ({n} octets)"),
+            RomFsError::TooShort(n) => write!(f, "RomFS: truncated header ({n} bytes)"),
             RomFsError::NoIvfc(m) => {
-                write!(f, "IVFC: magie inattendue {:?}", String::from_utf8_lossy(m))
+                write!(f, "IVFC: unexpected magic {:?}", String::from_utf8_lossy(m))
             }
             RomFsError::BadHeader(len) => {
-                write!(f, "RomFS: longueur d'en-tête {len:#x} inattendue")
+                write!(f, "RomFS: unexpected header length {len:#x}")
             }
-            RomFsError::OutOfBounds(at) => write!(f, "RomFS: table hors de l'image (0x{at:x})"),
+            RomFsError::OutOfBounds(at) => write!(f, "RomFS: table outside the image (0x{at:x})"),
         }
     }
 }
@@ -203,13 +203,11 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
     let levels = &ivfc.levels;
     let n = levels.len();
     if n < 2 {
-        return Err(format!(
-            "IVFC: {n} niveau(x), une chaîne en demande au moins 2"
-        ));
+        return Err(format!("IVFC: {n} level(s), a chain needs at least 2"));
     }
     if ivfc.master_hash.len() < 32 {
         return Err(format!(
-            "IVFC: hash maître de {} octets, 32 attendus",
+            "IVFC: master hash of {} bytes, 32 expected",
             ivfc.master_hash.len()
         ));
     }
@@ -219,7 +217,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
     used[n - 1] = levels[n - 1].hash_data_size;
     if levels[0].block_size() == 0 || levels[0].block_size() > MAX_IVFC_BLOCK {
         return Err(format!(
-            "IVFC: niveau 0 de taille de bloc invalide (0x{:x})",
+            "IVFC: level 0 has an invalid block size (0x{:x})",
             levels[0].block_size()
         ));
     }
@@ -227,7 +225,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
         let block = levels[i + 1].block_size();
         if block == 0 || block > MAX_IVFC_BLOCK {
             return Err(format!(
-                "IVFC: niveau {} de taille de bloc invalide (0x{:x})",
+                "IVFC: level {} has an invalid block size (0x{:x})",
                 i + 1,
                 block
             ));
@@ -235,10 +233,10 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
         used[i] = used[i + 1]
             .div_ceil(block)
             .checked_mul(32)
-            .ok_or_else(|| format!("IVFC: débordement de taille sur la table du niveau {i}"))?;
+            .ok_or_else(|| format!("IVFC: size overflow on the table of level {i}"))?;
         if used[i] > levels[i].hash_data_size {
             return Err(format!(
-                "IVFC: table du niveau {i} de 0x{:x} octets, région de 0x{:x}",
+                "IVFC: table of level {i} of 0x{:x} bytes, region of 0x{:x}",
                 used[i], levels[i].hash_data_size
             ));
         }
@@ -248,7 +246,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
                 .checked_add(used[i + 1])
                 .is_none()
         {
-            return Err(format!("IVFC: débordement d'offset au niveau {i}"));
+            return Err(format!("IVFC: offset overflow at level {i}"));
         }
     }
 
@@ -285,7 +283,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
             let want = &table_buf[off_in_buf..off_in_buf + 32];
             if digest[..] != *want {
                 return Err(format!(
-                    "IVFC: niveau {} bloc {index} (offset 0x{:x}) : sha256 {} != table du niveau {i} {}",
+                    "IVFC: level {} block {index} (offset 0x{:x}): sha256 {} != table of level {i} {}",
                     i + 1,
                     levels[i + 1].logical_offset + at,
                     hex(&digest),
@@ -301,7 +299,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
             let start_in_buf = (tail_off - buf_start) as usize;
             if table_buf[start_in_buf..buf_len].iter().any(|b| *b != 0) {
                 return Err(format!(
-                    "IVFC: table du niveau {i} plus longue que ses {index} hachages"
+                    "IVFC: table of level {i} longer than its {index} hashes"
                 ));
             }
             tail_off = table_pos;
@@ -314,7 +312,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
             )?;
             if table_buf[..take_tbl].iter().any(|b| *b != 0) {
                 return Err(format!(
-                    "IVFC: table du niveau {i} plus longue que ses {index} hachages"
+                    "IVFC: table of level {i} longer than its {index} hashes"
                 ));
             }
             tail_off += take_tbl as u64;
@@ -349,7 +347,7 @@ pub fn verify_ivfc(ivfc: &Ivfc, read: IvfcRead<'_>) -> Result<IvfcReport, String
     let master_ok = master == ivfc.master_hash[..32];
     if !master_ok {
         return Err(format!(
-            "IVFC: master recalculé {} (table 0 sur 0x{:x} octets) != stocké {}",
+            "IVFC: recomputed master {} (table 0 over 0x{:x} bytes) != stored {}",
             hex(&master),
             top_total,
             hex(&ivfc.master_hash[..32])
@@ -934,7 +932,7 @@ mod tests {
             Ok(())
         };
         let err = verify_ivfc(&ivfc, &mut read).unwrap_err();
-        assert!(err.contains("niveau 2 bloc 0"), "{err}");
+        assert!(err.contains("level 2 block 0"), "{err}");
         assert!(err.contains("sha256"), "{err}");
     }
 

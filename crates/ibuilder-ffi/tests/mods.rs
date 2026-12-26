@@ -116,7 +116,7 @@ fn mods_through_the_ffi() {
         )
     };
     assert_eq!(rc, -4);
-    assert!(text(&report).contains("Rien là-dedans n'est un mod pour ce jeu"));
+    assert!(text(&report).contains("Nothing in there is a mod for this game"));
 
     assert_eq!(
         unsafe { ibuilder_mods_delete(d.as_ptr(), t.as_ptr(), m.as_ptr()) },

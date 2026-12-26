@@ -342,7 +342,7 @@ struct UpstreamConditionalGet {
                 return
             }
             guard let http = response as? HTTPURLResponse else {
-                state.failure = "pas de réponse HTTP"
+                state.failure = "no HTTP response"
                 return
             }
             let out = URL(fileURLWithPath: outPath)
@@ -357,12 +357,12 @@ struct UpstreamConditionalGet {
                 return
             }
             guard let tmp else {
-                state.failure = "pas de réponse HTTP"
+                state.failure = "no HTTP response"
                 return
             }
             let size = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? NSNumber)?.int64Value ?? 0
             if size > maxBytes {
-                state.failure = "réponse de \(size) octets, plus que les \(maxBytes) attendus"
+                state.failure = "response of \(size) bytes, more than the \(maxBytes) expected"
                 return
             }
             let fm = FileManager.default
@@ -373,7 +373,7 @@ struct UpstreamConditionalGet {
                     try fm.moveItem(at: tmp, to: out)
                 }
             } catch {
-                state.failure = "écriture de \(outPath) : \(error.localizedDescription)"
+                state.failure = "writing \(outPath): \(error.localizedDescription)"
                 return
             }
             if http.statusCode == 200 {
@@ -389,7 +389,7 @@ struct UpstreamConditionalGet {
             state.lock.unlock()
             if !alreadyDone {
                 task.cancel()
-                message = "délai dépassé"
+                message = "timed out"
                 return -1
             }
         }
@@ -401,7 +401,7 @@ struct UpstreamConditionalGet {
         if needsUnconditionalRetry && allowConditional {
             return get(url: u, urlString: urlString, accept: accept, maxBytes: maxBytes, outPath: outPath, allowConditional: false, message: &message)
         }
-        if status < 0 { message = failure.isEmpty ? "échec" : failure }
+        if status < 0 { message = failure.isEmpty ? "failed" : failure }
         return status
     }
 }

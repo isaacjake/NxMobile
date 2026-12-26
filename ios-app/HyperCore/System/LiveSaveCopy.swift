@@ -83,7 +83,7 @@ enum LiveSaveCopy {
                 "bytes": bytes,
                 "method": "clonefile",
                 "app": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
-                "note": "copie de la dernière sauvegarde écrite par le jeu",
+                "note": "copy of the last save written by the game",
             ]
             if let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: staging.appendingPathComponent("manifest.json"), options: .atomic)
@@ -111,7 +111,7 @@ enum LiveSaveCopy {
         if let stored = SaveVault.list(store).first(where: { $0.folder == finalFolder }) {
             _ = SaveVault.migrate(stored, store: store)
         }
-        RunJournal.app("copie de la sauvegarde pendant la partie : \(titleID) (\(bytes) octets)")
+        RunJournal.app("save copied during play: \(titleID) (\(bytes) bytes)")
         return (true, String(localized: "Point de sauvegarde enregistré (\(byteText(bytes)))."))
     }
 }

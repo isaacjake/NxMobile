@@ -135,7 +135,7 @@ final class UploadStore: ObservableObject {
         jobs[jobId] = UploadJob(id: jobId, key: key, title: name, sourceName: src.name,
                                 state: DownloadState(done: 0, total: 0, rate: 0, phase: String(localized: "Préparation"), cancellable: true))
         BackgroundTransfer.shared.sync(downloads: SourceStore.shared.downloads, uploads: jobs)
-        RunJournal.app("envoi : \(kind.rawValue) \(name) → \(src.name)")
+        RunJournal.app("upload: \(kind.rawValue) \(name) → \(src.name)")
         let started = Date()
         Task.detached(priority: .utility) {   // the transfer leaves the cores to the interface (as the downloads)
             let report: @Sendable (Int64, Int64) -> Void = { done, total in
@@ -190,7 +190,7 @@ final class UploadStore: ObservableObject {
                 UploadStore.shared.cancels[jobId] = nil
                 UploadStore.shared.last = outcome
                 BackgroundTransfer.shared.sync(downloads: SourceStore.shared.downloads, uploads: UploadStore.shared.jobs)
-                RunJournal.app("envoi : " + outcome.text)
+                RunJournal.app("upload: " + outcome.text)
                 NotificationCenter.default.post(name: SourceStore.landed, object: nil)
                 onComplete?(outcome.ok)
             }
@@ -937,7 +937,7 @@ struct NASLink: Codable, Equatable {
         }
         AppSettings.set(AutoSaveSync.sourceKey, string: id)
         UserDefaults.standard.set(stamp, forKey: importedKey)
-        RunJournal.app("NAS des sauvegardes reprise de l'export : \(link.config.label)" + (link.secret == nil ? " (mot de passe à saisir)" : ""))
+        RunJournal.app("save NAS taken over from the export: \(link.config.label)" + (link.secret == nil ? " (password to be entered)" : ""))
     }
 
     /// The NAS source the exported app sends its saves to (whether or not its secret is stored yet).

@@ -509,7 +509,7 @@ impl AuditSummary {
         let mut out = String::new();
         out.push_str("# Phase 0 — Audit AIR (`air_audit`)\n\n");
         out.push_str(&format!(
-            "- **Modules SPIR-V (`.spv`) :** {}\n- **Sources Metal (`.metal`) :** {}\n- **Erreurs de lecture :** {}\n\n",
+            "- **SPIR-V modules (`.spv`):** {}\n- **Metal sources (`.metal`):** {}\n- **Read errors:** {}\n\n",
             self.spv_reports.len(),
             self.msl_reports.len(),
             self.errors.len()
@@ -522,7 +522,7 @@ impl AuditSummary {
             out.push_str(&self.format_msl_section(top_n));
         }
         if !self.errors.is_empty() {
-            out.push_str("## Erreurs\n");
+            out.push_str("## Errors\n");
             for e in self.errors.iter().take(20) {
                 out.push_str(&format!("- `{e}`\n"));
             }
@@ -567,7 +567,7 @@ impl AuditSummary {
             }
         }
 
-        s.push_str("## SPIR-V — Couverture par palier\n\n");
+        s.push_str("## SPIR-V — Coverage by tier\n\n");
         for tier in [
             EligibilityTier::Tier1CoreGraphics,
             EligibilityTier::Tier2SwitchGraphics,
@@ -585,7 +585,7 @@ impl AuditSummary {
         }
         s.push('\n');
 
-        s.push_str("## SPIR-V — Fonctionnalités détectées\n\n");
+        s.push_str("## SPIR-V — Detected features\n\n");
         let mut feat_vec: Vec<_> = feat_counts.into_iter().collect();
         feat_vec.sort_by_key(|e| std::cmp::Reverse(e.1));
         for (k, n) in feat_vec {
@@ -656,9 +656,9 @@ impl AuditSummary {
             }
         }
 
-        s.push_str("## Metal (`.metal`) — Tailles et risques XPC\n\n");
+        s.push_str("## Metal (`.metal`) — Sizes and XPC risks\n\n");
         s.push_str(&format!(
-            "- **Total :** {:.2} Mio ({total} fichiers) | **p50 :** {:.1} Ko | **p90 :** {:.1} Ko | **p99 :** {:.1} Ko | **max :** {:.1} Ko\n",
+            "- **Total:** {:.2} MiB ({total} files) | **p50:** {:.1} KB | **p90:** {:.1} KB | **p99:** {:.1} KB | **max:** {:.1} KB\n",
             total_bytes as f64 / (1024.0 * 1024.0),
             p50 as f64 / 1024.0,
             p90 as f64 / 1024.0,
@@ -666,15 +666,15 @@ impl AuditSummary {
             max_sz as f64 / 1024.0
         ));
         s.push_str(&format!(
-            "- **Shaders >= 1 Mio (risque OOM/XPC `MTLCompilerService`) :** {over_1m}\n"
+            "- **Shaders >= 1 MiB (OOM/XPC `MTLCompilerService` risk):** {over_1m}\n"
         ));
         let stage_summary: Vec<String> = stages
             .into_iter()
             .map(|(st, n)| format!("{st}={n}"))
             .collect();
-        s.push_str(&format!("- **Étages :** {}\n\n", stage_summary.join(", ")));
+        s.push_str(&format!("- **Stages:** {}\n\n", stage_summary.join(", ")));
 
-        s.push_str("## Metal — Estimation de couverture AIR par palier\n\n");
+        s.push_str("## Metal — Estimated AIR coverage by tier\n\n");
         for tier in [
             EligibilityTier::Tier1CoreGraphics,
             EligibilityTier::Tier2SwitchGraphics,
@@ -683,7 +683,7 @@ impl AuditSummary {
         ] {
             let (n, bytes) = tiers.get(&tier).copied().unwrap_or((0, 0));
             s.push_str(&format!(
-                "- **{} :** {} / {} ({:.1}%, {:.2} Mio)\n",
+                "- **{}:** {} / {} ({:.1}%, {:.2} MiB)\n",
                 tier.label(),
                 n,
                 total,
@@ -693,7 +693,7 @@ impl AuditSummary {
         }
         s.push('\n');
 
-        s.push_str("## Metal — Fréquence des fonctionnalités\n\n");
+        s.push_str("## Metal — Feature frequency\n\n");
         let mut fv: Vec<_> = feat_counts.into_iter().collect();
         fv.sort_by_key(|e| std::cmp::Reverse(e.1));
         for (k, n) in fv {
@@ -703,15 +703,15 @@ impl AuditSummary {
 
         let mut by_size = self.msl_reports.clone();
         by_size.sort_by_key(|r| std::cmp::Reverse(r.bytes));
-        s.push_str(&format!("## Metal — Top {top_n} plus gros shaders\n\n"));
+        s.push_str(&format!("## Metal — Top {top_n} largest shaders\n\n"));
         for r in by_size.into_iter().take(top_n) {
             let risk = if r.bytes >= (1 << 20) {
-                " [>=1 Mio]"
+                " [>=1 MiB]"
             } else {
                 ""
             };
             s.push_str(&format!(
-                "- `{}` ({}, {:.1} Ko, {} lignes){risk}\n",
+                "- `{}` ({}, {:.1} KB, {} lines){risk}\n",
                 r.name,
                 r.stage,
                 r.bytes as f64 / 1024.0,

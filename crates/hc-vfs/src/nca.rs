@@ -28,7 +28,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Io(e) => write!(f, "NCA: {e}"),
-            Error::BadMagic(m) => write!(f, "NCA: magie {:?}", String::from_utf8_lossy(m)),
+            Error::BadMagic(m) => write!(f, "NCA: magic {:?}", String::from_utf8_lossy(m)),
         }
     }
 }
@@ -65,13 +65,13 @@ impl Content {
 
     pub fn label(self) -> &'static str {
         match self {
-            Content::Program => "programme",
+            Content::Program => "program",
             Content::Meta => "meta",
             Content::Control => "control",
-            Content::Manual => "manuel",
-            Content::Data => "données",
-            Content::PublicData => "données publiques",
-            Content::Other(_) => "inconnu",
+            Content::Manual => "manual",
+            Content::Data => "data",
+            Content::PublicData => "public data",
+            Content::Other(_) => "unknown",
         }
     }
 }
@@ -294,7 +294,7 @@ impl EncryptionType {
             EncryptionType::AesCtrEx => "AesCtrEx",
             EncryptionType::AesCtrSkipLayerHash => "AesCtrSkipLayerHash",
             EncryptionType::AesCtrExSkipLayerHash => "AesCtrExSkipLayerHash",
-            EncryptionType::Unknown(_) => "inconnu",
+            EncryptionType::Unknown(_) => "unknown",
         }
     }
 

@@ -55,7 +55,7 @@ enum SaveSidecar {
             defer { try? FileManager.default.removeItem(at: tmp) }
             _ = try UploadStore.sendSFTP(tmp, src: src, parts: plan.parts, cancel: cancel, progress: { _, _ in })
         } catch {
-            RunJournal.app("sauvegarde \(plan.titleID) : fichier de suivi non envoyé (\(error.localizedDescription))")
+            RunJournal.app("save \(plan.titleID): tracking file not sent (\(error.localizedDescription))")
         }
     }
 }

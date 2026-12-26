@@ -82,30 +82,30 @@ fn uleb(b: &[u8], pos: &mut usize) -> Option<u64> {
 
 /// Lit une dylib arm64. Les erreurs sont des phrases françaises, prêtes pour l'écran.
 pub fn inspect(b: &[u8]) -> Result<HostImage, String> {
-    let magic = u32_at(b, 0).ok_or("fichier trop court pour être un Mach-O")?;
+    let magic = u32_at(b, 0).ok_or("file too short to be a Mach-O")?;
     if magic == FAT_MAGIC || magic == FAT_CIGAM {
-        return Err("binaire universel (fat): l'app attend une dylib arm64 mince".into());
+        return Err("universal (fat) binary: the app expects a thin arm64 dylib".into());
     }
     if magic != MH_MAGIC_64 {
         return Err(format!(
-            "pas un Mach-O 64 bits little-endian (magie {magic:#010x})"
+            "not a 64-bit little-endian Mach-O (magic {magic:#010x})"
         ));
     }
-    let cputype = u32_at(b, 4).ok_or("en-tête Mach-O tronqué")?;
+    let cputype = u32_at(b, 4).ok_or("truncated Mach-O header")?;
     if cputype != CPU_TYPE_ARM64 {
-        return Err(format!("architecture {cputype:#x}: l'app attend arm64"));
+        return Err(format!("architecture {cputype:#x}: the app expects arm64"));
     }
     if u32_at(b, 12) != Some(MH_DYLIB) {
-        return Err("ce Mach-O n'est pas une bibliothèque dynamique (MH_DYLIB)".into());
+        return Err("this Mach-O is not a dynamic library (MH_DYLIB)".into());
     }
-    let ncmds = u32_at(b, 16).ok_or("en-tête Mach-O tronqué")? as usize;
-    let sizeofcmds = u32_at(b, 20).ok_or("en-tête Mach-O tronqué")? as usize;
+    let ncmds = u32_at(b, 16).ok_or("truncated Mach-O header")? as usize;
+    let sizeofcmds = u32_at(b, 20).ok_or("truncated Mach-O header")? as usize;
     let end = 32usize
         .checked_add(sizeofcmds)
         .filter(|&e| e <= b.len())
-        .ok_or("commandes de chargement hors du fichier")?;
+        .ok_or("load commands outside the file")?;
     if ncmds > 4096 {
-        return Err(format!("{ncmds} commandes de chargement: refusé"));
+        return Err(format!("{ncmds} load commands: refused"));
     }
 
     let mut platform = 0u32;
@@ -113,23 +113,23 @@ pub fn inspect(b: &[u8]) -> Result<HostImage, String> {
     let mut signed = false;
     let mut at = 32usize;
     for _ in 0..ncmds {
-        let cmd = u32_at(b, at).ok_or("commande de chargement tronquée")?;
-        let size = u32_at(b, at + 4).ok_or("commande de chargement tronquée")? as usize;
+        let cmd = u32_at(b, at).ok_or("truncated load command")?;
+        let size = u32_at(b, at + 4).ok_or("truncated load command")? as usize;
         if size < 8 || !size.is_multiple_of(4) || at + size > end {
-            return Err("commande de chargement mal formée".into());
+            return Err("malformed load command".into());
         }
         match cmd {
             LC_BUILD_VERSION => {
-                platform = u32_at(b, at + 8).ok_or("LC_BUILD_VERSION tronquée")?;
+                platform = u32_at(b, at + 8).ok_or("truncated LC_BUILD_VERSION")?;
             }
             LC_DYLD_EXPORTS_TRIE => {
-                let off = u32_at(b, at + 8).ok_or("LC_DYLD_EXPORTS_TRIE tronquée")? as usize;
-                let len = u32_at(b, at + 12).ok_or("LC_DYLD_EXPORTS_TRIE tronquée")? as usize;
+                let off = u32_at(b, at + 8).ok_or("truncated LC_DYLD_EXPORTS_TRIE")? as usize;
+                let len = u32_at(b, at + 12).ok_or("truncated LC_DYLD_EXPORTS_TRIE")? as usize;
                 trie = Some((off, len));
             }
             LC_DYLD_INFO | LC_DYLD_INFO_ONLY if trie.is_none() => {
-                let off = u32_at(b, at + 40).ok_or("LC_DYLD_INFO tronquée")? as usize;
-                let len = u32_at(b, at + 44).ok_or("LC_DYLD_INFO tronquée")? as usize;
+                let off = u32_at(b, at + 40).ok_or("truncated LC_DYLD_INFO")? as usize;
+                let len = u32_at(b, at + 44).ok_or("truncated LC_DYLD_INFO")? as usize;
                 if len > 0 {
                     trie = Some((off, len));
                 }
@@ -139,11 +139,11 @@ pub fn inspect(b: &[u8]) -> Result<HostImage, String> {
         }
         at += size;
     }
-    let (toff, tlen) = trie.ok_or("aucun arbre d'exports: la dylib n'exporte rien")?;
+    let (toff, tlen) = trie.ok_or("no export trie: the dylib exports nothing")?;
     let tend = toff
         .checked_add(tlen)
         .filter(|&e| e <= b.len())
-        .ok_or("arbre d'exports hors du fichier")?;
+        .ok_or("export trie outside the file")?;
     let exports = walk_trie(&b[toff..tend])?;
     Ok(HostImage {
         size: b.len() as u64,
@@ -204,14 +204,14 @@ fn walk_trie_measured(t: &[u8]) -> (Result<BTreeSet<String>, String>, usize) {
                 label_len,
             } => (node, parent_len, label_start, label_len),
         };
-        let bad = || "arbre d'exports corrompu".to_string();
+        let bad = || "corrupt export trie".to_string();
         let mut pos = node;
         if pos >= t.len() {
             return (Err(bad()), peak_prefix_cap);
         }
         if !on_path.insert(node) {
             return (
-                Err("arbre d'exports trop grand ou cyclique".into()),
+                Err("export trie too large or cyclic".into()),
                 peak_prefix_cap,
             );
         }
@@ -261,14 +261,14 @@ fn walk_trie_measured(t: &[u8]) -> (Result<BTreeSet<String>, String>, usize) {
             }
             if on_path.contains(&child) {
                 return (
-                    Err("arbre d'exports trop grand ou cyclique".into()),
+                    Err("export trie too large or cyclic".into()),
                     peak_prefix_cap,
                 );
             }
             pushed += 1;
             if pushed > MAX_NODES {
                 return (
-                    Err("arbre d'exports trop grand ou cyclique".into()),
+                    Err("export trie too large or cyclic".into()),
                     peak_prefix_cap,
                 );
             }
@@ -335,7 +335,7 @@ mod tests {
         assert!(inspect(b"abc").is_err());
         let mut fat = vec![0u8; 64];
         fat[..4].copy_from_slice(&[0xca, 0xfe, 0xba, 0xbe]);
-        assert!(inspect(&fat).unwrap_err().contains("universel"));
+        assert!(inspect(&fat).unwrap_err().contains("universal"));
         let mut x86 = vec![0u8; 64];
         x86[..4].copy_from_slice(&MH_MAGIC_64.to_le_bytes());
         x86[4..8].copy_from_slice(&0x0100_0007u32.to_le_bytes());
@@ -401,7 +401,7 @@ mod tests {
         );
         let err =
             walk_trie(&dag_bomb).expect_err("acyclic DAG bomb must be rejected by push budget");
-        assert!(err.contains("cyclique") || err.contains("grand"), "{err}");
+        assert!(err.contains("cyclic") || err.contains("large"), "{err}");
     }
 
     #[test]
@@ -492,7 +492,7 @@ mod tests {
 
         let (res, peak_prefix_cap) = walk_trie_measured(&trie);
         let err = res.expect_err("deep wide DAG must hit push budget");
-        assert!(err.contains("cyclique") || err.contains("grand"), "{err}");
+        assert!(err.contains("cyclic") || err.contains("large"), "{err}");
         assert!(
             peak_prefix_cap <= MAX_SYMBOL * 2,
             "shared prefix buffer grew unexpectedly to {peak_prefix_cap} bytes"

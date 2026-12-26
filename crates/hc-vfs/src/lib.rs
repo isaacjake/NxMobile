@@ -59,21 +59,24 @@ pub enum Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Error::TooShort(n) => write!(f, "PFS0: en-tête tronqué ({n} octets)"),
-            Error::Magic(m) => write!(f, "PFS0: magie inattendue {:?}", String::from_utf8_lossy(m)),
-            Error::CountTooLarge(n) => write!(f, "PFS0: {n} fichiers, refusé"),
+            Error::TooShort(n) => write!(f, "PFS0: truncated header ({n} bytes)"),
+            Error::Magic(m) => write!(f, "PFS0: unexpected magic {:?}", String::from_utf8_lossy(m)),
+            Error::CountTooLarge(n) => write!(f, "PFS0: {n} files, refused"),
             Error::NamesOverflow { name_offset, table } => {
-                write!(f, "PFS0: nom hors de la table ({name_offset} >= {table})")
+                write!(f, "PFS0: name outside the table ({name_offset} >= {table})")
             }
             Error::DataOutOfBounds {
                 name,
                 end,
                 file_len,
             } => {
-                write!(f, "PFS0: {name} dépasse le conteneur ({end} > {file_len})")
+                write!(
+                    f,
+                    "PFS0: {name} runs past the container ({end} > {file_len})"
+                )
             }
             Error::NotUtf8 => write!(f, "PFS0: nom non UTF-8"),
-            Error::Io(e) => write!(f, "lecture: {e}"),
+            Error::Io(e) => write!(f, "reading: {e}"),
         }
     }
 }

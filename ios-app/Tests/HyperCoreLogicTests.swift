@@ -674,7 +674,7 @@ private func testSideStoreCertImport() {
     let coldT0 = Date(timeIntervalSince1970: 1_800_000_000)
     let beforeKill = SideStoreCertImport(defaults: suite)
     beforeKill.openStore(now: coldT0)
-    check(logged.contains { $0.contains("demande d'export envoyée") }, "openStore logs request sent")
+    check(logged.contains { $0.contains("export request sent") }, "openStore logs request sent")
 
     // Simulate cold relaunch: fresh instance reading the same UserDefaults
     TestState.identityStoreRC = 0
@@ -682,15 +682,15 @@ private func testSideStoreCertImport() {
     check(afterRelaunch.pendingRequestDeadline != nil, "cold relaunch restores pending deadline")
     check(afterRelaunch.handle(url: validURL, now: coldT0.addingTimeInterval(60)), "cold relaunch consumes callback")
     check(afterRelaunch.lastSuccess, "cold relaunch accepts callback within 10 min")
-    check(logged.contains { $0.contains("callback reçu") }, "handle logs callback received")
-    check(logged.contains { $0.contains("certificat importé dans le Keychain") }, "handle logs import success")
+    check(logged.contains { $0.contains("callback received") }, "handle logs callback received")
+    check(logged.contains { $0.contains("certificate imported into the Keychain") }, "handle logs import success")
 
     // Replay after cold-relaunch consume must be refused even by a third fresh instance
     let thirdLaunch = SideStoreCertImport(defaults: suite)
     check(thirdLaunch.pendingRequestDeadline == nil, "consumed deadline is removed from UserDefaults")
     check(thirdLaunch.handle(url: validURL, now: coldT0.addingTimeInterval(65)), "replay after cold relaunch is consumed")
     check(!thirdLaunch.lastSuccess, "replay after cold relaunch is refused")
-    check(logged.contains { $0.contains("callback refusé") }, "handle logs refused callback")
+    check(logged.contains { $0.contains("callback refused") }, "handle logs refused callback")
 
     // Another store, across a relaunch: its name is in the message
     beforeKill.openStore(.feather, now: coldT0)
@@ -1987,11 +1987,11 @@ func testDownloadSpeedTrackerAndMetrics() {
     let sReset = tracker.record(bytes: 1_000_000, total: total, at: 103.0)
     checkEqual(sReset.speedBytesPerSec, 0.0, "tracker resets cleanly when .part shrinks")
 
-    checkEqual(DownloadMetricsFormatter.formatETA(75), "1 min 15 rest.", "formats minutes and seconds ETA")
-    checkEqual(DownloadMetricsFormatter.formatETA(3660), "1 h 01 rest.", "formats hours and minutes ETA")
+    checkEqual(DownloadMetricsFormatter.formatETA(75), "1 min 15 s left", "formats minutes and seconds ETA")
+    checkEqual(DownloadMetricsFormatter.formatETA(3660), "1 h 01 min left", "formats hours and minutes ETA")
     checkEqual(DownloadMetricsFormatter.formatETA(nil), "—", "nil ETA formats as dash")
     checkEqual(DownloadMetricsFormatter.formatSpeed(0), "—", "zero speed formats as dash")
-    check(DownloadMetricsFormatter.formatTransferred(done: 4_800_000_000, total: 14_100_000_000).contains("Go"), "formats Go ratio")
+    check(DownloadMetricsFormatter.formatTransferred(done: 4_800_000_000, total: 14_100_000_000).contains("GB"), "formats GB ratio")
 }
 
 func testAutoSaveSyncLogic() {
@@ -4219,7 +4219,7 @@ private func testEnvironmentOrderingAndInGameLiveSettings() {
     }
 
     // the session is held only once the game is activated: the failure path before that ends with ranJournal false, which does not release it (the app then kept the screen awake)
-    for (start, reason) in [("func reassembleHost(", "réassemblage"), ("func resignFramework(", "re-signature")] {
+    for (start, reason) in [("func reassembleHost(", "reassembly"), ("func resignFramework(", "re-signature")] {
         if let from = chainSrc.range(of: start)?.lowerBound,
            let activate = chainSrc.range(of: "BuildSlots.activate(titleID: tid)", range: from..<chainSrc.endIndex)?.lowerBound,
            let hold = chainSrc.range(of: "session.hold(\"\(reason)\")", range: from..<chainSrc.endIndex)?.lowerBound {
@@ -4442,7 +4442,7 @@ private func testCopyPickerWaitsForAClosingHost() {
     // picker gave up at once when the top controller was being dismissed: nothing opened
     let present = hyperCoreSourceSlice("System/SafeFileImporter.swift", from: "func present(types: [UTType], multiple: Bool, attempt: Int = 0", to: "private func finish(")
     if let wait = present.range(of: "host.isBeingDismissed || host.presentingViewController?.isBeingDismissed == true"),
-       let giveUp = present.range(of: "aucun contrôleur pour présenter le sélecteur") {
+       let giveUp = present.range(of: "no controller to present the picker") {
         check(wait.lowerBound < giveUp.lowerBound, "CopyPicker waits for a closing sheet or alert before it gives up")
     } else {
         check(false, "CopyPicker.present waits for a closing host")
@@ -5543,16 +5543,16 @@ private func testDeletedGameIsNotShownAsReadyToBuild() {
 
     // the line the journal gets for the Ocarina case: not the game of Documents, no slot, a folder with no identity
     let oot = L.notBuiltReason(id: "0400486024DEC000", owner: "0100152000022000", activeWhole: true, slot: .absent, entries: ["prepare.pack", "prepare.tsv"])
-    check(oot.contains("pas le jeu de Documents (c'est 0100152000022000)"), "the reason names the game Documents holds: \(oot)")
-    check(oot.contains("pas d'emplacement slots/0400486024DEC000"), "the reason says the slot is missing: \(oot)")
-    check(oot.contains("dossier games/0400486024DEC000 : prepare.pack, prepare.tsv") && oot.contains("ni name.txt ni source.txt"),
+    check(oot.contains("not the game in Documents (it is 0100152000022000)"), "the reason names the game Documents holds: \(oot)")
+    check(oot.contains("no slot slots/0400486024DEC000"), "the reason says the slot is missing: \(oot)")
+    check(oot.contains("folder games/0400486024DEC000: prepare.pack, prepare.tsv") && oot.contains("no name.txt or source.txt"),
           "the reason lists the folder and says it has no identity: \(oot)")
     let half = L.notBuiltReason(id: "0100152000022000", owner: "0100152000022000", activeWhole: false,
                                 slot: .incomplete(complete: false, missing: ["extract/RomFS.img"]), entries: ["name.txt", "source.txt", "save"])
-    check(half.contains("ses fichiers dans Documents ne sont pas entiers"), "the active game's unfinished build is named: \(half)")
-    check(half.contains("emplacement slots/0100152000022000 incomplet (sans COMPLETE ; il manque extract/RomFS.img)"), "an incomplete slot says what it lacks: \(half)")
-    check(!half.contains("ni name.txt"), "a folder with its name.txt is not called a remade one: \(half)")
-    checkEqual(L.line(id: "0400486024dec000", verdict: "à construire", reason: "r"), "bibliothèque : 0400486024DEC000 à construire : r", "the journal line")
+    check(half.contains("its files in Documents are not complete"), "the active game's unfinished build is named: \(half)")
+    check(half.contains("slot slots/0100152000022000 incomplete (without COMPLETE; missing: extract/RomFS.img)"), "an incomplete slot says what it lacks: \(half)")
+    check(!half.contains("no name.txt"), "a folder with its name.txt is not called a remade one: \(half)")
+    checkEqual(L.line(id: "0400486024dec000", verdict: "to be built", reason: "r"), "library: 0400486024DEC000 to be built: r", "the journal line")
 
     // once per change
     let memo = L.Memo()
@@ -5578,7 +5578,7 @@ private func testDeletedGameIsNotShownAsReadyToBuild() {
     let items = hyperCoreSourceSlice("Library/Shelf.swift", from: "var activeStale = fw.state == .stale", to: "let stale = g.built")
     check(items.contains("LibraryStore.builtStateMemo.changed(\"active:\" + g.id, activeRefusal)"), "the active game's refusal by its own engine is written once per change")
     let started = hyperCoreSourceSlice("Engine/ShaderPrep.swift", from: "private func started(id: String, rc: Int32, why: String) {", to: "queue.removeAll { $0.id == id }")
-    check(started.contains("RunJournal.app(\"préparation des shaders (\\(id)) retirée de la file"), "a refused preparation leaves the queue with a line in the chain log")
+    check(started.contains("RunJournal.app(\"shader preparation (\\(id)) removed from the queue"), "a refused preparation leaves the queue with a line in the chain log")
 
     // a slot keeps the game's own control.nacp: the engine reads it beside the RomFS (save sizes, error codes, local-play id), and a game played from its slot read the last build's
     let slotItems = hyperCoreSourceSlice("System/BuildSlots.swift", from: "private static let items: [(path: String, required: Bool)] = [", to: "private static let copyLimit")

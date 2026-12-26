@@ -246,7 +246,7 @@ final class ChainRunner: ObservableObject {
     nonisolated static func resolveBuildInputs(gameID: String?, container: URL?, update: URL?, titleId: String?)
         -> (effectiveID: String?, selectedUpdate: UpdateSelectionLogic.Candidate?, containerMetas: [PackageMeta]?) {
         // the keys the container's mounts and metas decrypt with (a no-op once loaded this launch)
-        Engine.loadDirectKeys(reason: "chaîne")
+        Engine.loadDirectKeys(reason: "chain")
         let isNsp = container.flatMap(configKey(for:)) == "nsp"
         let named = (gameID ?? titleId ?? container.flatMap { FolderScan.titleId(in: $0.lastPathComponent) })?.uppercased()
         let metas = (isNsp || named == nil) ? container.flatMap { Engine.readContentMetas(path: $0.path) } : nil
@@ -344,7 +344,7 @@ final class ChainRunner: ObservableObject {
     func start(game: GameEntry?, container: URL?, update: URL? = nil, external: ExternalGame? = nil, titleId: String? = nil, externalUpdate: ExternalGame? = nil, externalDLCs: [ExternalGame] = []) -> Bool {
         guard !running else { return false }
         if let why = Self.startBlocker {
-            RunJournal.app("build refusé : \(why)")
+            RunJournal.app("build refused: \(why)")
             return false
         }
         func releaseScopes() {
@@ -355,10 +355,10 @@ final class ChainRunner: ObservableObject {
             var stale = false
             if let url = try? URL(resolvingBookmarkData: ext.bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) {
                 if url.startAccessingSecurityScopedResource() { heldScopes.append(url) }
-                if stale { PickerLog.shared.add("bookmark périmé, résolu quand même : \(ext.name)") }
+                if stale { PickerLog.shared.add("stale bookmark, resolved anyway: \(ext.name)") }
                 return url
             } else {
-                PickerLog.shared.add("bookmark irrésolvable : \(ext.name)")
+                PickerLog.shared.add("bookmark cannot be resolved: \(ext.name)")
                 return nil
             }
         }
@@ -366,7 +366,7 @@ final class ChainRunner: ObservableObject {
         if let external {
             guard let resolved = resolve(external) else {
                 releaseScopes()
-                RunJournal.app("build refusé : le fichier externe « \(external.name) » est introuvable")
+                RunJournal.app("build refused: the external file “\(external.name)” was not found")
                 return false
             }
             runURL = resolved
@@ -441,7 +441,7 @@ final class ChainRunner: ObservableObject {
     private func startInner(game: GameEntry?, container: URL?, update: URL?, titleId: String? = nil, extraDLCs: [URL] = []) {
         // An exported player (`ExportedGame.isPlayer`) plays its one game and builds nothing: the only way into the chain is `play()`.
         guard !running, !ExportedGame.isPlayer else {
-            if ExportedGame.isPlayer { RunJournal.app("lecteur exporté : une construction est refusée") }
+            if ExportedGame.isPlayer { RunJournal.app("exported player: a build is refused") }
             return
         }
         running = true
@@ -481,7 +481,7 @@ final class ChainRunner: ObservableObject {
                 self.lastResult = String(localized: "la préparation des shaders n'a pas pu être arrêtée à temps")
                 self.lastRC = 1
                 self.finishCount += 1
-                RunJournal.app("construction refusée : la préparation des shaders ne s'est pas arrêtée en 2 minutes")
+                RunJournal.app("build refused: shader preparation did not stop within 2 minutes")
                 self.cleanupBuildResources(success: false)
                 self.running = false
                 return
@@ -528,14 +528,14 @@ final class ChainRunner: ObservableObject {
         let config = writeConfig(game: game, container: container, update: effectiveUpdateURL, titleId: effectiveID, extraDLCs: extraDLCs,
                                  containerMetas: inputs.containerMetas)
         if let container {
-            lines.append("entrée : \(container.lastPathComponent) → \(Self.configKey(for: container).map { "\($0)=" } ?? "type inconnu")")
+            lines.append("input: \(container.lastPathComponent) → \(Self.configKey(for: container).map { "\($0)=" } ?? "unknown type")")
         }
         configPath = config.path
         // A build request supersedes any pending play request: the chain checks `gameapp.boot-only` before anything else, and a marker left
         // by a play that was killed (never consumed) made every build boot the old framework in the background instead (2026-12-10: "rebuild
         // Mario" and "build Hogwarts" both booted the 12-08 Mario framework). Same removal as `ResumeBuild`'s continuation.
         if (try? FileManager.default.removeItem(at: Engine.documents.appendingPathComponent("gameapp.boot-only"))) != nil {
-            RunJournal.app("construction : une demande de lancement restée en attente (gameapp.boot-only) est retirée")
+            RunJournal.app("build: a leftover launch request (gameapp.boot-only) is removed")
         }
         // The marker + the screen assertion: the next launch can say why this run stopped, and iOS
         // is asked to keep the process alive while it builds.
@@ -778,7 +778,7 @@ final class ChainRunner: ObservableObject {
                     let game = GameEntry(id: tid, name: tid, icon: nil, built: true, flags: Engine.flags(titleId: tid))
                     let path = self.writeConfig(game: game, container: nil).path
                     RunJournal.begin(game: nil)
-                    self.session.hold("réassemblage")
+                    self.session.hold("reassembly")
                     self.stageText = String(localized: "réassemblage à chaud de l'hôte…")
                     self.stageFraction = 0.2
                     return path
@@ -846,7 +846,7 @@ final class ChainRunner: ObservableObject {
         }
         running = false
         reassembleCount += 1
-        RunJournal.app("réassemblage de l'hôte (\(lastRunGameID ?? "?")) -> \(rc)")
+        RunJournal.app("reassembling the host (\(lastRunGameID ?? "?")) -> \(rc)")
         let callback = onReassembleFinished
         onReassembleFinished = nil
         callback?(rc)
@@ -1000,8 +1000,8 @@ final class ChainRunner: ObservableObject {
                 let preKeys = Set(gpuPre.map(\.0))
                 env.removeAll { preKeys.contains($0.0) }
                 env.append(contentsOf: gpuPre)
-                lines.append("archive GPU : pré-compilation complète demandée pour ce lancement (DM_PSO_PREPARE_PERCENT=100)")
-                RunJournal.app("archive GPU (\(gid)) : pré-compilation complète activée pour ce lancement")
+                lines.append("GPU archive: full precompilation requested for this launch (DM_PSO_PREPARE_PERCENT=100)")
+                RunJournal.app("GPU archive (\(gid)): full precompilation enabled for this launch")
             }
         }
         env.append(contentsOf: playDefaults(gameID: gameID, taken: Set(env.map(\.0))))
@@ -1012,18 +1012,18 @@ final class ChainRunner: ObservableObject {
         for (name, value) in env { setenv(name, value, 1) }
         activeAcceleratorKeys = nextKeys
         if !skipped.isEmpty {
-            lines.append("drapeau laissé au réglage du joueur : " + skipped.joined(separator: " · "))
+            lines.append("flag left to the player's setting: " + skipped.joined(separator: " · "))
         }
         if !env.isEmpty {
-            lines.append("moteur : " + env.map { "\($0.0)=\($0.1)" }.joined(separator: " · "))
+            lines.append("engine: " + env.map { "\($0.0)=\($0.1)" }.joined(separator: " · "))
         }
         let pending = Engine.unwiredFlags(word: word)
         if !pending.isEmpty {
-            lines.append("à câbler (aucun commutateur moteur) : " + pending.joined(separator: ", "))
+            lines.append("to be wired (no engine switch): " + pending.joined(separator: ", "))
         }
         let closed = Engine.discardedFlags(word: word)
         if !closed.isEmpty {
-            lines.append("écarté : " + closed.map { "\($0.name) — \($0.reason)" }.joined(separator: " · "))
+            lines.append("set aside: " + closed.map { "\($0.name) — \($0.reason)" }.joined(separator: " · "))
         }
     }
 
@@ -1047,7 +1047,7 @@ final class ChainRunner: ObservableObject {
                                                 shaderChain: info["shader_chain"] ?? "", packs: packs)
         guard let out = PlayConfigLogic.updated(text, values: values) else { return }
         try? out.write(to: configURL, atomically: true, encoding: .utf8)
-        RunJournal.app("gameapp.config : l'identité de l'app et le dossier des shaders du jeu sont mis à jour pour ce lancement")
+        RunJournal.app("gameapp.config: the app's identity and the game's shader folder are updated for this launch")
     }
 
     private func bootNow() async {
@@ -1056,7 +1056,7 @@ final class ChainRunner: ObservableObject {
             PerfMeter.shared.stop()
             stageText = String(localized: "la préparation des shaders ne s'arrête pas : réessaie dans un instant")
             lastResult = String(localized: "la préparation des shaders n'a pas pu être arrêtée à temps")
-            RunJournal.app("démarrage refusé : la préparation des shaders ne s'est pas arrêtée en 2 minutes")
+            RunJournal.app("start refused: shader preparation did not stop within 2 minutes")
             playFailure = String(localized: "La préparation des shaders ne s'arrête pas : ferme cet écran et réessaie dans un instant.")
             running = false
             return
@@ -1097,7 +1097,7 @@ final class ChainRunner: ObservableObject {
         // counts this boot as one of its tests.
         if Engine.engineSpentInProcess {
             PerfMeter.shared.stop()
-            RunJournal.app("démarrage refusé : un jeu a déjà tourné dans cette session (moteur arrêté dans l'app)")
+            RunJournal.app("start refused: a game already ran in this session (engine stopped in the app)")
             stageText = String(localized: "arrêté")
             lastResult = Self.reopenToPlayText
             lastRC = nil
@@ -1108,7 +1108,7 @@ final class ChainRunner: ObservableObject {
         // The game must be where the boot will look for it: otherwise this launch has nothing to boot, and saying so now beats a chain that fails behind a spinner.
         if let why = Self.nothingToBoot(frameworkBuilt: frameworkBuilt, hasConfig: ExportedGame.isPlayer || FileManager.default.fileExists(atPath: configURL.path)) {
             PerfMeter.shared.stop()
-            RunJournal.app("démarrage refusé : \(why.journal)")
+            RunJournal.app("start refused: \(why.journal)")
             stageText = String(localized: "arrêté")
             lastResult = why.text
             lastRC = 3
@@ -1129,7 +1129,7 @@ final class ChainRunner: ObservableObject {
             #if os(iOS)
             if pendingPurgeCapMB > 0 {
                 let purged = PreLaunchMemoryPurge.run(capMB: pendingPurgeCapMB)
-                RunJournal.app("purge mémoire pré-lancement : \(purged) Mo libérés (plafond \(pendingPurgeCapMB) Mo)")
+                RunJournal.app("memory purge before launch: \(purged) MB freed (cap \(pendingPurgeCapMB) MB)")
             }
             #endif
             let rc = gameapp_run_chain()
@@ -1181,10 +1181,10 @@ final class ChainRunner: ObservableObject {
     /// Why a launch has nothing to boot, before the chain is asked to: the player's text and the journal's. nil when the framework and the config are there.
     nonisolated static func nothingToBoot(frameworkBuilt: Bool, hasConfig: Bool) -> (text: String, journal: String)? {
         if !frameworkBuilt {
-            return (String(localized: "Le jeu construit est introuvable : relance un build."), "pas de framework construit dans le conteneur actuel")
+            return (String(localized: "Le jeu construit est introuvable : relance un build."), "no built framework in the current container")
         }
         if !hasConfig {
-            return (String(localized: "Le jeu construit est introuvable : relance un build."), "pas de gameapp.config : aucun build n'a été fait ici")
+            return (String(localized: "Le jeu construit est introuvable : relance un build."), "no gameapp.config: no build was made here")
         }
         return nil
     }
@@ -1233,7 +1233,7 @@ final class ChainRunner: ObservableObject {
         logLock.lock()
         stopWanted = max(stopWanted, Int32(want))
         logLock.unlock()
-        appendLine("[app] arrêt demandé (\(cancel ? "annuler" : "pause"))")
+        appendLine("[app] stop requested (\(cancel ? "annuler" : "pause"))")
     }
 
     // MARK: - Callbacks from the library (any thread)
@@ -1273,19 +1273,19 @@ final class ChainRunner: ObservableObject {
     }
 
     /// The profile stage's last line (`profile source: ...`, ibuilder_profile::derive) said in French in the Build log.
-    nonisolated static let provisionalUpstreamOffLine = "profil : provisoire (déduit du jeu) — Réglages › Profils en ligne pourrait en trouver un"
+    nonisolated static let provisionalUpstreamOffLine = "profile: provisional (worked out from the game) — Settings › Online profiles might find one"
 
     nonisolated static func profileSourceLine(_ text: String) -> String? {
         if text.hasPrefix("preflight warning: EXPERIMENTAL: this game's code is a 32-bit") {
-            return "jeu 32 bits : mode expérimental (profil deviné), il peut ne pas démarrer ou s'arrêter en cours de partie"
+            return "32-bit game: experimental mode (guessed profile), it may not start or may stop during play"
         }
         guard text.hasPrefix("profile source: ") else { return nil }
         let rest = text.dropFirst("profile source: ".count)
-        if rest.hasPrefix("registered") { return "profil : table embarquée dans l'app (jeu connu)" }
-        if rest.hasPrefix("upstream cache") { return "profil : seedds/nxnative, servi par le cache (aucune requête)" }
-        if rest.hasPrefix("upstream fetched") { return "profil : seedds/nxnative, téléchargé et vérifié" }
+        if rest.hasPrefix("registered") { return "profile: table built into the app (known game)" }
+        if rest.hasPrefix("upstream cache") { return "profile: seedds/nxnative, served from the cache (no request)" }
+        if rest.hasPrefix("upstream fetched") { return "profile: seedds/nxnative, downloaded and checked" }
         if rest.hasPrefix("provisional") {
-            return rest.contains("profile_upstream=0") ? provisionalUpstreamOffLine : "profil : provisoire (déduit du jeu)"
+            return rest.contains("profile_upstream=0") ? provisionalUpstreamOffLine : "profile: provisional (worked out from the game)"
         }
         return nil
     }

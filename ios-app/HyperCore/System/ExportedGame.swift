@@ -64,7 +64,7 @@ enum ExportedGame {
                 try? fm.removeItem(at: target)
                 try? fm.removeItem(at: Engine.documents.appendingPathComponent("extract/RomFS.img.src"))
                 if (try? fm.moveItem(at: candidate, to: target)) != nil {
-                    RunJournal.app("export : RomFS.img déplacé vers extract/RomFS.img")
+                    RunJournal.app("export: RomFS.img moved to extract/RomFS.img")
                     return true
                 }
             }
@@ -130,7 +130,7 @@ enum ExportedGame {
         let rc = ibuilder_shader_pack_install(Engine.documents.path, tid, cacheProfile, shaderChain, &buf, 512)
         if rc == 0 { return nil }
         let why = String(cString: buf)
-        RunJournal.app("export : installation du pack de shaders refusée (\(rc)) \(why)")
+        RunJournal.app("export: shader pack installation refused (\(rc)) \(why)")
         return why.isEmpty ? String(localized: "Le pack de shaders n'a pas pu être installé (\(rc)).") : why
     }
 
@@ -161,7 +161,7 @@ enum ExportedGame {
         // 0. the app's « Shaders OpenGL gardés d'une session à l'autre », when it was on at the export and the player has not chosen yet
         if m["gl_capture"] == "on", AppSettings.string(glCaptureKey) == nil {
             AppSettings.set(glCaptureKey, bool: true)
-            say("shaders OpenGL gardés d'une session à l'autre : activé comme dans iBuilderNX")
+            say("OpenGL shaders kept from one session to the next: enabled as in iBuilderNX")
         }
 
         // 1. the small files: build-owned files overwrite when `fresh == true`, while user settings/saves stay
@@ -185,7 +185,7 @@ enum ExportedGame {
                 try? fm.removeItem(at: dest)
                 if (try? fm.copyItem(at: url, to: dest)) != nil { copied += 1 }
             }
-            if copied > 0 { say("\(copied) petit(s) fichier(s) dans Documents (profil, tampon, dossier du jeu)") }
+            if copied > 0 { say("\(copied) small file(s) in Documents (profile, stamp, game folder)") }
         }
         guard fresh else { return said }
 
@@ -211,13 +211,13 @@ enum ExportedGame {
         }
 
         // 2. the rewritten modules and the game's control.nacp (when bundled: save sizes, error codes, LDN LocalCommunicationId)
-        if !replace(root.appendingPathComponent("extract/flat"), with: docs.appendingPathComponent("extract/flat"), what: "modules réécrits", say: say) {
+        if !replace(root.appendingPathComponent("extract/flat"), with: docs.appendingPathComponent("extract/flat"), what: "rewritten modules", say: say) {
             ok = false
         }
         let bundledNacp = root.appendingPathComponent("extract/control.nacp")
         let dstNacp = docs.appendingPathComponent("extract/control.nacp")
         if fm.fileExists(atPath: bundledNacp.path) {
-            if !replace(bundledNacp, with: dstNacp, what: "données de contrôle (control.nacp)", say: say) {
+            if !replace(bundledNacp, with: dstNacp, what: "control data (control.nacp)", say: say) {
                 ok = false
             }
         } else {
@@ -238,9 +238,9 @@ enum ExportedGame {
                 try? fm.removeItem(at: dest)
                 if (try? fm.copyItem(at: src, to: dest)) != nil { copied += 1 }
             }
-            say("export sans les shaders : la bibliothèque n'est pas dans l'IPA (\(copied) petite(s) table(s) du jeu en place), le pack \(tid).shaders.tar est à fournir")
+            say("export without shaders: the library is not in the IPA (\(copied) small game table(s) in place), the pack \(tid).shaders.tar has to be supplied")
         } else if let rel = m["shader_pack"], !rel.contains("..") {
-            if !replace(root.appendingPathComponent("pack"), with: docs.appendingPathComponent(rel), what: "bibliothèque de shaders", say: say) {
+            if !replace(root.appendingPathComponent("pack"), with: docs.appendingPathComponent(rel), what: "shader library", say: say) {
                 ok = false
             }
         }
@@ -250,7 +250,7 @@ enum ExportedGame {
         try? fm.createDirectory(at: image.deletingLastPathComponent(), withIntermediateDirectories: true)
         switch m["romfs"] {
         case "full":
-            if !replace(root.appendingPathComponent("extract/RomFS.img"), with: image, what: "fichiers du jeu (image complète)", say: say) {
+            if !replace(root.appendingPathComponent("extract/RomFS.img"), with: image, what: "game files (complete image)", say: say) {
                 ok = false
             }
             try? fm.removeItem(at: docs.appendingPathComponent("extract/RomFS.img.src"))
@@ -261,10 +261,10 @@ enum ExportedGame {
             try? fm.removeItem(at: dstSrc)
             do {
                 try fm.copyItem(at: src, to: dstSrc)
-                say("le jeu n'est pas dans l'export : \(m["containers"] ?? "son conteneur") (+ prod.keys pour un .nsp/.xci) doit être dans les Documents de cette app")
+                say("the game is not in the export: \(m["containers"] ?? "its container") (+ prod.keys for an .nsp/.xci) must be in this app's Documents")
             } catch {
                 ok = false
-                say("RomFS.img.src : copie impossible (\(error.localizedDescription))")
+                say("RomFS.img.src: could not copy (\(error.localizedDescription))")
             }
         case "absent":
             try? fm.removeItem(at: docs.appendingPathComponent("extract/RomFS.img.src"))
@@ -272,9 +272,9 @@ enum ExportedGame {
                 try? fm.removeItem(at: image)
             }
             _ = ensureRomfsInPlace()
-            say("export sans RomFS.img : place RomFS.img dans Documents/extract/RomFS.img avant de jouer")
+            say("export without RomFS.img: put RomFS.img in Documents/extract/RomFS.img before playing")
         default:
-            say("aucun fichier de jeu dans cet export")
+            say("no game files in this export")
         }
         if ok {
             try? exported.write(to: marker, atomically: true, encoding: .utf8)
@@ -285,15 +285,15 @@ enum ExportedGame {
     /// `to` becomes a clone of `from`: the old folder (an earlier export) is removed first.
     @discardableResult
     private static func replace(_ from: URL, with to: URL, what: String, say: (String) -> Void) -> Bool {
-        guard fm.fileExists(atPath: from.path) else { say("\(what) : absent de l'export"); return false }
+        guard fm.fileExists(atPath: from.path) else { say("\(what): missing from the export"); return false }
         try? fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fm.removeItem(at: to)
         do {
             try fm.copyItem(at: from, to: to)
-            say("\(what) installés (clone APFS)")
+            say("\(what) installed (APFS clone)")
             return true
         } catch {
-            say("\(what) : copie impossible (\(error.localizedDescription))")
+            say("\(what): could not copy (\(error.localizedDescription))")
             return false
         }
     }
@@ -305,7 +305,7 @@ enum ExportedGame {
         let piece = root.appendingPathComponent("extract/RomFS.img.sparse")
         guard let total = m["romfs_len"].flatMap({ UInt64($0) }),
               let indexOff = m["romfs_index_off"].flatMap({ UInt64($0) }) else {
-            say("index du jeu illisible : image non recréée")
+            say("game index cannot be read: image not recreated")
             return false
         }
         return rebuildSparse(piece: piece, total: total, indexOff: indexOff, into: image, say: say)
@@ -314,13 +314,13 @@ enum ExportedGame {
     @discardableResult
     private static func rebuildSparse(piece: URL, total: UInt64, indexOff: UInt64, into image: URL, say: (String) -> Void) -> Bool {
         guard let data = try? Data(contentsOf: piece), data.count > 32, total > indexOff else {
-            say("index du jeu illisible : image non recréée")
+            say("game index cannot be read: image not recreated")
             return false
         }
         try? fm.createDirectory(at: image.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? fm.removeItem(at: image)
         let fd = open(image.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
-        guard fd >= 0 else { say("RomFS.img : création impossible (errno \(errno))"); return false }
+        guard fd >= 0 else { say("RomFS.img: could not create (errno \(errno))"); return false }
         var ok = ftruncate(fd, off_t(total)) == 0
         ok = ok && data.withUnsafeBytes { raw -> Bool in
             let base = raw.baseAddress!
@@ -329,7 +329,7 @@ enum ExportedGame {
         }
         close(fd)
         if !ok { try? fm.removeItem(at: image) }
-        say(ok ? "index du jeu recréé (\(data.count - 32) octets d'index, image de \(total) octets, trou compris)" : "RomFS.img : écriture impossible (errno \(errno))")
+        say(ok ? "game index recreated (\(data.count - 32) bytes of index, image of \(total) bytes, hole included)" : "RomFS.img: could not write (errno \(errno))")
         return ok
     }
 }

@@ -27,13 +27,13 @@ enum BuiltStateLogic {
 
     static func slotText(_ id: String, _ s: SlotState) -> String {
         switch s {
-        case .whole: return "emplacement slots/\(id) entier"
-        case .absent: return "pas d'emplacement slots/\(id)"
+        case .whole: return "slot slots/\(id) complete"
+        case .absent: return "no slot slots/\(id)"
         case .incomplete(let complete, let missing):
             var parts: [String] = []
-            if !complete { parts.append("sans COMPLETE") }
-            if !missing.isEmpty { parts.append("il manque " + missing.joined(separator: ", ")) }
-            return "emplacement slots/\(id) incomplet (" + parts.joined(separator: " ; ") + ")"
+            if !complete { parts.append("without COMPLETE") }
+            if !missing.isEmpty { parts.append("missing: " + missing.joined(separator: ", ")) }
+            return "slot slots/\(id) incomplete (" + parts.joined(separator: "; ") + ")"
         }
     }
 
@@ -43,22 +43,22 @@ enum BuiltStateLogic {
         let up = id.uppercased()
         var parts: [String] = []
         if owner?.uppercased() == up {
-            parts.append(activeWhole ? "jeu actif" : "ses fichiers dans Documents ne sont pas entiers (build en cours, en pause, tué, ou activation à moitié faite)")
+            parts.append(activeWhole ? "active game" : "its files in Documents are not complete (build running, paused, killed, or activation half done)")
         } else {
-            parts.append("pas le jeu de Documents (\(owner.map { "c'est \($0)" } ?? "aucun"))")
+            parts.append("not the game in Documents (\(owner.map { "it is \($0)" } ?? "none"))")
         }
         parts.append(slotText(up, slot))
         let shown = entries.filter { $0 != ".DS_Store" }.sorted()
         let identity = shown.contains("name.txt") || shown.contains("source.txt") || shown.contains("game.tsv")
-        var folder = "dossier games/\(id) : " + (shown.isEmpty ? "vide" : shown.prefix(8).joined(separator: ", ") + (shown.count > 8 ? ", …" : ""))
-        if !identity { folder += " (ni name.txt ni source.txt : dossier refait après une suppression ?)" }
+        var folder = "folder games/\(id): " + (shown.isEmpty ? "empty" : shown.prefix(8).joined(separator: ", ") + (shown.count > 8 ? ", …" : ""))
+        if !identity { folder += " (no name.txt or source.txt: folder recreated after a deletion?)" }
         parts.append(folder)
-        return parts.joined(separator: " ; ")
+        return parts.joined(separator: "; ")
     }
 
     /// The journal line for a game classified « à construire » although something says it was built.
     static func line(id: String, verdict: String, reason: String) -> String {
-        "bibliothèque : \(id.uppercased()) \(verdict) : \(reason)"
+        "library: \(id.uppercased()) \(verdict): \(reason)"
     }
 
     /// Once per change: a library refresh (every slot change, every return to the app) must not write the same line again.

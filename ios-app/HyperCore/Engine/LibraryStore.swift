@@ -152,7 +152,7 @@ final class LibraryStore: ObservableObject {
                         slotOtherChain = !prev.chain.isEmpty && prev.chain != FrameworkCheck.appShaderChain
                     } else {
                         slotStale = facts.staleReason
-                        why = BuiltStateLogic.line(id: id, verdict: "à reconstruire", reason: "emplacement d'un autre moteur (\(facts.staleReason)) et son moteur d'origine refuse : \(prev.reason)")
+                        why = BuiltStateLogic.line(id: id, verdict: "à reconstruire", reason: "slot from another engine (\(facts.staleReason)) and its original engine refuses: \(prev.reason)")
                     }
                 }
             } else if !isPlayer && !activeBuilt {
@@ -162,11 +162,11 @@ final class LibraryStore: ObservableObject {
                 // only the state a shader preparation keeps: a game deleted from the library whose queued preparation made the folder again. Not a game to build.
                 if BuiltStateLogic.isPreparationLeftover(entries) {
                     if Self.builtStateMemo.changed(id, "leftover " + reason) {
-                        RunJournal.app(BuiltStateLogic.line(id: id, verdict: "pas affiché", reason: "reste d'une préparation de shaders d'un jeu supprimé ; " + reason))
+                        RunJournal.app(BuiltStateLogic.line(id: id, verdict: "not shown", reason: "leftover of a deleted game's shader preparation; " + reason))
                     }
                     return nil
                 }
-                why = BuiltStateLogic.line(id: id, verdict: "à construire", reason: reason)
+                why = BuiltStateLogic.line(id: id, verdict: "to be built", reason: reason)
             }
             if Self.builtStateMemo.changed(id, why), let why { RunJournal.app(why) }
             return GameEntry(
@@ -223,7 +223,7 @@ final class LibraryStore: ObservableObject {
         let keysStamp = Self.keysStamp()
         var keysReady: Bool?
         let keysLoaded: () -> Bool = {
-            if keysReady == nil { keysReady = Engine.loadDirectKeys(reason: "bibliothèque") }
+            if keysReady == nil { keysReady = Engine.loadDirectKeys(reason: "library") }
             return keysReady!
         }
         return files.compactMap { url in

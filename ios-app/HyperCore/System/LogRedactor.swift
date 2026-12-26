@@ -27,11 +27,11 @@ enum LogRedactor {
         // a Mac's home folder (simulator runs, logs written by the Mac tools)
         Rule("/Users/(?!Shared/)[^/\\s\"']+", "/Users/<user>"),
         // key material after a key's name: master_key_00 = 0123…, titlekek_0a: …, header_key=…, a title key line
-        Rule("\\b([A-Za-z0-9_]*(?:key|kek)[A-Za-z0-9_]*)(\\s*[=:]\\s*)[0-9A-Fa-f]{32,}", "$1$2<clé masquée>", [.caseInsensitive]),
+        Rule("\\b([A-Za-z0-9_]*(?:key|kek)[A-Za-z0-9_]*)(\\s*[=:]\\s*)[0-9A-Fa-f]{32,}", "$1$2<key hidden>", [.caseInsensitive]),
         // a title key line: the key is the line's last 32-digit value (the rights id before it is not a secret)
-        Rule("\\b(title ?key)([^\\n]*?)\\b[0-9A-Fa-f]{32}\\b(?![^\\n]*\\b[0-9A-Fa-f]{32}\\b)", "$1$2<clé masquée>", [.caseInsensitive]),
+        Rule("\\b(title ?key)([^\\n]*?)\\b[0-9A-Fa-f]{32}\\b(?![^\\n]*\\b[0-9A-Fa-f]{32}\\b)", "$1$2<key hidden>", [.caseInsensitive]),
         // secrets after their name
-        Rule("\\b(password|passwd|pwd|passphrase|pass|secret|token|api[_-]?key|authorization)(\\s*[=:]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;&]+)", "$1$2<masqué>", [.caseInsensitive]),
+        Rule("\\b(password|passwd|pwd|passphrase|pass|secret|token|api[_-]?key|authorization)(\\s*[=:]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;&]+)", "$1$2<hidden>", [.caseInsensitive]),
         // the user part of a URL and of user@host
         Rule("([a-z][a-z0-9+.-]*://)[^/\\s:@]+(?::[^/\\s@]*)?@", "$1<user>@", [.caseInsensitive]),
         Rule("\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b", "<email>"),

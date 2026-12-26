@@ -62,7 +62,7 @@ final class ResumeBuild: ObservableObject {
 
         // a stage file older than the run's start is the previous run's: the build was killed before the chain wrote its first stage line, in the reading
         var stage = 0
-        var line = "(la lecture du jeu : la chaîne n'avait pas encore écrit d'étape)"
+        var line = "(reading the game: the chain had not written a step yet)"
         var parsed = ibuilder_stage()
         let stageURL = RunJournal.stageFile
         let mtime = (try? stageURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
@@ -78,7 +78,7 @@ final class ResumeBuild: ObservableObject {
         var text = "game=\(game)\nstagen=\(stage)\nstage=\(line)\nmem=\(mem)\nstarted=\(started)\n"
         if !content.isEmpty { text += "content=\(content)\n" }
         guard (try? text.write(to: killedURL, atomically: true, encoding: .utf8)) != nil else { return nil }
-        RunJournal.app("iBuilderNX propose de reprendre le build de \(game) (Documents/gameapp.killed)")
+        RunJournal.app("iBuilderNX offers to resume the build of \(game) (Documents/gameapp.killed)")
         return Note(game: game, stage: stage, stageLine: line, mem: mem, started: started, content: content)
     }
 
@@ -181,7 +181,7 @@ final class ResumeBuild: ObservableObject {
     func resume(_ note: Note, library: LibraryStore, chain: ChainRunner, queue: BuildQueue) {
         guard !chain.running else { return }
         guard let found = Self.container(of: note.game, library: library) else {
-            RunJournal.app("reprise : \(note.game) n'est plus dans iBuilderNX, rien à reprendre")
+            RunJournal.app("resume: \(note.game) is no longer in iBuilderNX, nothing to resume")
             dismiss()
             return
         }
@@ -198,7 +198,7 @@ final class ResumeBuild: ObservableObject {
             // Re-read gameapp.killed inside the HeatGate closure: another build or « Écarter » may have cleared or replaced it while waiting.
             guard let killedText = try? String(contentsOf: Self.killedURL, encoding: .utf8),
                   Self.value("game", in: killedText).caseInsensitiveCompare(note.game) == .orderedSame else {
-                RunJournal.app("reprise de \(note.game) annulée : la note a été écartée ou remplacée pendant l'attente")
+                RunJournal.app("resume of \(note.game) canceled: the note was dismissed or replaced during the wait")
                 self?.note = nil
                 return
             }
@@ -207,14 +207,14 @@ final class ResumeBuild: ObservableObject {
                 var text = "game=\(note.game)\nstage=\(note.stage)\nwhy=killed\n"
                 if !note.content.isEmpty { text += "content=\(note.content)\n" }
                 if (try? text.write(to: Self.continueRunURL, atomically: true, encoding: .utf8)) == nil {
-                    RunJournal.app("reprise : la continuation n'a pas pu être écrite, le build repart du début")
+                    RunJournal.app("resume: the continuation could not be written, the build starts over")
                 }
                 // Do NOT delete Documents/gameapp.continue here: `ibuilder_run_chain` (`take_continue`) consumes it.
                 try? fm.removeItem(at: Engine.documents.appendingPathComponent("gameapp.boot-only"))
             } else {
                 try? fm.removeItem(at: Engine.documents.appendingPathComponent("gameapp.continue"))
             }
-            RunJournal.app("reprise du build de \(note.game) (\(note.continues ? "depuis l'étape \(note.stage)" : "depuis le début"), tué par la mémoire)")
+            RunJournal.app("resuming the build of \(note.game) (\(note.continues ? "from step \(note.stage)" : "from the start"), killed for memory)")
             // the same inputs as the build that was killed (Shelf.startNow / BuildQueue.startNext): the title id (else the file name's), the update
             // (an imported one, else one opened in place) and the DLCs opened in place; without them the resume built another game version
             if let e = found.entry {

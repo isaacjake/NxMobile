@@ -92,7 +92,7 @@ enum TrustedPublishers {
         }
         guard r.rc == 0 else { return (false, r.text) }
         store(r.text)
-        RunJournal.app("moteur : éditeur de confiance ajouté · \(name)")
+        RunJournal.app("engine: trusted publisher added · \(name)")
         return (true, persisted ? String(localized: "Éditeur ajouté.") : String(localized: "Éditeur ajouté pour cette session seulement : le Trousseau refuse d'enregistrer la liste ici."))
     }
 
@@ -101,7 +101,7 @@ enum TrustedPublishers {
         let r = (rawJSON ?? "").withCString { l in fingerprint.withCString { f in text { ibuilder_host_trust_remove(l, f, $0, $1) } } }
         guard r.rc == 0 else { return (false, r.text) }
         store(r.text)
-        RunJournal.app("moteur : éditeur retiré de la liste de confiance · \(fingerprint.prefix(24))")
+        RunJournal.app("engine: publisher removed from the trusted list · \(fingerprint.prefix(24))")
         return (true, String(localized: "Éditeur retiré."))
     }
 

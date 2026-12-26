@@ -564,7 +564,7 @@ final class Shelf: ObservableObject {
                     previousOtherChain = !prev.chain.isEmpty && prev.chain != FrameworkCheck.appShaderChain
                 } else {
                     activeRefusal = BuiltStateLogic.line(id: g.id, verdict: "à reconstruire",
-                                                         reason: "le framework de Documents est d'un autre moteur (\(fw.staleReason)) et son moteur d'origine refuse : \(prev.reason)")
+                                                         reason: "the framework in Documents is from another engine (\(fw.staleReason)) and its original engine refuses: \(prev.reason)")
                 }
             }
             // the active game's verdict, once per change (a slot's is written by `LibraryStore.scanGamesOffMain`)
@@ -968,7 +968,7 @@ final class Shelf: ObservableObject {
             }
             if remove(Engine.gameDir(g.id), String(localized: "jeu")) { removed.append(String(localized: "jeu")) }
             Task.detached(priority: .utility) { BuildSlots.remove(g.id) }
-            RunJournal.app("jeu supprimé de la bibliothèque : \(g.id.uppercased()) (dossier games/, emplacement et préparation des shaders en file ; le paquet de shaders reste)")
+            RunJournal.app("game deleted from the library: \(g.id.uppercased()) (games/ folder, slot and queued shader preparation; the shader package stays)")
         }
         if let e = item.importEntry, remove(URL(fileURLWithPath: e.id), String(localized: "fichier")) { removed.append(String(localized: "fichier")) }
         if let ext = item.external { library.removeExternal(ext) }

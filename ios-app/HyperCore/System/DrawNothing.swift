@@ -71,7 +71,7 @@ enum DrawNothing {
     static func guardPlay(_ game: GameEntry, proceed: @escaping () -> Void) {
         let c = check(titleID: game.id, flags: game.flags)
         guard c.unsupported, !accepted(game.id) else { proceed(); return }
-        RunJournal.app("jeu \(game.name) : aucun shader, alerte « ne dessinera rien » avant de jouer")
+        RunJournal.app("game \(game.name): no shaders, “will draw nothing” alert before playing")
         let shown = TopPresenter.alert(
             title: playTitle, message: full(provisional: c.provisional),
             actions: [
@@ -104,7 +104,7 @@ enum GPUNotice {
     static func showOnce() {
         guard applies, !AppSettings.bool("cpu_textures_notice", default: false) else { return }
         AppSettings.set("cpu_textures_notice", bool: true)
-        RunJournal.app("GPU sans textures BC : notice affichée une fois")
+        RunJournal.app("GPU without BC textures: notice shown once")
         TopPresenter.alert(title: String(localized: "Ce GPU n'a pas de textures BC"), message: text, actions: [.init(title: String(localized: "Compris"))], id: "gpu-bc-notice")
     }
 }

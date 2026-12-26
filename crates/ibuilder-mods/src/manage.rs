@@ -78,7 +78,7 @@ fn plain(s: &str) -> bool {
 }
 
 fn state_of(docs: &Path, tid: &str) -> Result<ModState, String> {
-    read_state(&state_path(docs, tid)).map_err(|e| format!("mods.tsv illisible : {e}"))
+    read_state(&state_path(docs, tid)).map_err(|e| format!("unreadable mods.tsv: {e}"))
 }
 
 /// `SetMod` / `SetPatch` / `SetCheat`: `kind` is `mod`, `patch` or `cheat` (`name` is the block or section; `None` for a mod).
@@ -91,7 +91,7 @@ pub fn set(
     on: bool,
 ) -> Result<(), String> {
     if !plain(module) {
-        return Err("nom de mod invalide".into());
+        return Err("invalid mod name".into());
     }
     let mut s = state_of(docs, tid)?;
     match (kind, name) {
@@ -104,15 +104,15 @@ pub fn set(
         ("cheat", Some(n)) if !n.contains(['\t', '\n', '\r']) => {
             s.cheat.insert((module.to_string(), n.to_string()), on);
         }
-        _ => return Err("réglage de mod invalide".into()),
+        _ => return Err("invalid mod setting".into()),
     }
-    write_state(docs, tid, &s).map_err(|e| format!("mods.tsv non écrit : {e}"))
+    write_state(docs, tid, &s).map_err(|e| format!("mods.tsv not written: {e}"))
 }
 
 /// `Delete`: the mod's folder and every row of `mods.tsv` that names it.
 pub fn delete(docs: &Path, tid: &str, module: &str) -> Result<(), String> {
     if !plain(module) {
-        return Err("nom de mod invalide".into());
+        return Err("invalid mod name".into());
     }
     let root = mods_dir(docs, tid);
     let dir = root.join(module);
@@ -124,7 +124,7 @@ pub fn delete(docs: &Path, tid: &str, module: &str) -> Result<(), String> {
     s.mods.remove(module);
     s.patch.retain(|(m, _), _| m != module);
     s.cheat.retain(|(m, _), _| m != module);
-    write_state(docs, tid, &s).map_err(|e| format!("mods.tsv non écrit : {e}"))
+    write_state(docs, tid, &s).map_err(|e| format!("mods.tsv not written: {e}"))
 }
 
 // ---- reading ---------------------------------------------------------------------------------------------------------------------------------------
@@ -405,7 +405,7 @@ impl Source {
                 let mut f = fs::File::open(p)?;
                 io::copy(&mut f, out).map(|_| ())
             }
-            _ => Err(io::Error::other("source inconnue")),
+            _ => Err(io::Error::other("unknown source")),
         }
     }
     fn read(&mut self, e: &Entry) -> io::Result<Vec<u8>> {
@@ -502,8 +502,7 @@ fn import(
     entries: Vec<Entry>,
     source_name: &str,
 ) -> Result<ImportReport, String> {
-    let base =
-        u64::from_str_radix(tid, 16).map_err(|_| "identifiant de titre invalide".to_string())?;
+    let base = u64::from_str_radix(tid, 16).map_err(|_| "invalid title identifier".to_string())?;
     let tid_up = tid.to_uppercase();
     let update = format!("{:016X}", base | 0x800);
     let known = build_ids(docs, tid);
@@ -580,19 +579,21 @@ fn import(
     if !other_titles.is_empty() {
         let shown: Vec<&str> = other_titles.iter().take(3).map(String::as_str).collect();
         notes.push(format!(
-            "laissé de côté : des fichiers d'autres jeux ({}{})",
+            "left out: files from other games ({}{})",
             shown.join(", "),
             if other_titles.len() > 3 { ", ..." } else { "" }
         ));
     }
     if other_builds > 0 {
-        notes.push(format!("laissé de côté : {other_builds} fichier(s) d'une autre version du jeu (leur identifiant de build n'est pas celui de ce jeu)"));
+        notes.push(format!("left out: {other_builds} file(s) from another version of the game (their build identifier is not this game's)"));
     }
     if ips_no_bid > 0 {
-        notes.push(format!("laissé de côté : {ips_no_bid} fichier(s) .ips dont le nom n'est pas un identifiant de build (impossible de savoir pour quel jeu)"));
+        notes.push(format!("left out: {ips_no_bid} .ips file(s) whose name is not a build identifier (no way to know which game they are for)"));
     }
     if unusable > 0 {
-        notes.push(format!("laissé de côté : {unusable} fichier(s) .pchtxt illisible(s) (valeur entre guillemets non prise en charge)"));
+        notes.push(format!(
+            "left out: {unusable} unreadable .pchtxt file(s) (quoted value not supported)"
+        ));
     }
     if placed.is_empty() {
         let why = if notes.is_empty() {
@@ -601,12 +602,12 @@ fn import(
             format!(" {}.", notes.join(" ; "))
         };
         let hint = if unrecognised > 0 && notes.is_empty() {
-            " Attendu : atmosphere/contents/<identifiant du titre>/romfs, exefs ou cheats, un dossier mods/<nom>/romfs|exefs|cheats, ou un patch .pchtxt / .ips."
+            " Expected: atmosphere/contents/<title identifier>/romfs, exefs or cheats, a mods/<name>/romfs|exefs|cheats folder, or a .pchtxt / .ips patch."
         } else {
             ""
         };
         return Err(format!(
-            "Rien là-dedans n'est un mod pour ce jeu.{why}{hint}"
+            "Nothing in there is a mod for this game.{why}{hint}"
         ));
     }
     // sizes a damaged or crafted archive declares: saturating, a sum that wrapped past u64::MAX passed the cap
@@ -615,7 +616,7 @@ fn import(
         .fold(0u64, |t, p| t.saturating_add(entries[p.idx].size));
     if declared > IMPORT_CAP {
         return Err(format!(
-            "{} Gio à copier : au-delà de la limite d'un import (4 Gio).",
+            "{} GiB to copy: over the limit of an import (4 GiB).",
             declared >> 30
         ));
     }
@@ -632,7 +633,7 @@ fn import(
     let write_all = |src: &mut Source| -> Result<(), String> {
         for p in &placed {
             if !single_normal_component(&p.module) {
-                return Err(format!("nom de mod invalide : {}", p.module));
+                return Err(format!("invalid mod name: {}", p.module));
             }
             let dest = stage.join(&p.module).join(p.kind).join(&p.rel);
             if let Some(parent) = dest.parent() {
@@ -657,7 +658,7 @@ fn import(
         }
         for name in &names {
             if !single_normal_component(name) {
-                return Err(format!("nom de mod invalide : {name}"));
+                return Err(format!("invalid mod name: {name}"));
             }
             let dest = root.join(name);
             if dest.exists() {
@@ -666,7 +667,7 @@ fn import(
             fs::rename(stage.join(name), &dest).map_err(|e| format!("{name} : {e}"))?;
             state.mods.entry(name.clone()).or_insert(true);
         }
-        write_state(docs, tid, &state).map_err(|e| format!("mods.tsv non écrit : {e}"))?;
+        write_state(docs, tid, &state).map_err(|e| format!("mods.tsv not written: {e}"))?;
         Ok(names)
     };
     let moved = move_in();
@@ -690,7 +691,7 @@ pub fn import_path(docs: &Path, tid: &str, path: &Path) -> Result<ImportReport, 
         return import(docs, tid, Source::Folder, folder_entries(path), &shown);
     }
     if !shown.to_lowercase().ends_with(".zip") {
-        return Err(format!("{shown} n'est ni un .zip ni un dossier."));
+        return Err(format!("{shown} is neither a .zip nor a folder."));
     }
     let z = Zip::open(path).map_err(|e| format!("{shown} : {e}"))?;
     let entries = zip_entries(&z);

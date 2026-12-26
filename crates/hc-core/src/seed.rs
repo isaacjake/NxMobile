@@ -130,14 +130,14 @@ fn read_at(f: &mut File, off: u64, len: usize) -> Result<Vec<u8>> {
         .map_err(|e| Error::io("seed: seek", e))?;
     let mut buf = vec![0u8; len];
     f.read_exact(&mut buf)
-        .map_err(|e| Error::io(format!("seed: lecture de {len} octets en {off:#x}"), e))?;
+        .map_err(|e| Error::io(format!("seed: reading {len} bytes at {off:#x}"), e))?;
     Ok(buf)
 }
 
 fn read_header(f: &mut File, file_len: u64) -> Result<Header> {
     if file_len < HEADER as u64 {
         return Err(Error::Truncated {
-            what: "seed: en-tête".to_string(),
+            what: "seed: header".to_string(),
             need: HEADER as u64,
             have: file_len,
         });
@@ -160,48 +160,48 @@ fn read_header(f: &mut File, file_len: u64) -> Result<Header> {
     let computed = crc32(&buf[..HEADER_CRC_OFF]);
     if stored_crc != computed {
         return Err(Error::Checksum {
-            what: "seed: en-tête".to_string(),
+            what: "seed: header".to_string(),
             expected: computed,
             stored: stored_crc,
         });
     }
     if u32_at(&buf, RESERVED_OFF) != 0 {
-        return Err(Error::bad("seed: champ réservé de l'en-tête non nul"));
+        return Err(Error::bad("seed: reserved header field is not zero"));
     }
     if u32_at(&buf, FLAGS_OFF) != 0 {
-        return Err(Error::bad("seed: flags inconnus"));
+        return Err(Error::bad("seed: unknown flags"));
     }
     let total = u64_at(&buf, TOTAL_OFF);
     if total > file_len {
         return Err(Error::Truncated {
-            what: "seed: taille annoncée".to_string(),
+            what: "seed: declared size".to_string(),
             need: total,
             have: file_len,
         });
     }
     if total < file_len {
         return Err(Error::bad(format!(
-            "seed: {} octets de trop après les données (total annoncé {total})",
+            "seed: {} extra bytes after the data (declared total {total})",
             file_len - total
         )));
     }
     let manifest_len = u32_at(&buf, MANIFEST_LEN_OFF);
     if manifest_len == 0 || manifest_len > MAX_MANIFEST {
         return Err(Error::bad(format!(
-            "seed: manifest_len {manifest_len} hors de 1..={MAX_MANIFEST}"
+            "seed: manifest_len {manifest_len} outside 1..={MAX_MANIFEST}"
         )));
     }
     let count = u32_at(&buf, COUNT_OFF);
     if count > 4096 {
         return Err(Error::bad(format!(
-            "seed: {count} blobs, refusé (max 4096)"
+            "seed: {count} blobs, refused (max 4096)"
         )));
     }
     let index_len = u32_at(&buf, INDEX_LEN_OFF);
     let structural = HEADER as u64 + manifest_len as u64 + index_len as u64;
     if structural > total {
         return Err(Error::Truncated {
-            what: "seed: en-tête + manifeste + index".to_string(),
+            what: "seed: header + manifest + index".to_string(),
             need: structural,
             have: total,
         });
@@ -232,13 +232,13 @@ fn check_names(names: &[String]) -> Result<()> {
     let mut seen = HashSet::new();
     for name in names {
         if !safe_name(name) {
-            return Err(Error::UnsafeName(format!("seed: nom refusé {name:?}")));
+            return Err(Error::UnsafeName(format!("seed: name refused {name:?}")));
         }
         // APFS est insensible à la casse par défaut: deux noms qui ne diffèrent que par la casse
         // s'écraseraient au dépaquetage.
         if !seen.insert(name.to_lowercase()) {
             return Err(Error::DuplicateName(format!(
-                "seed: nom en double {name:?}"
+                "seed: duplicate name {name:?}"
             )));
         }
     }
@@ -247,14 +247,14 @@ fn check_names(names: &[String]) -> Result<()> {
 
 fn build(manifest: &Value, blobs: &[Blob]) -> Result<Vec<u8>> {
     if !manifest.is_object() {
-        return Err(Error::bad("seed: le manifeste doit être un objet JSON"));
+        return Err(Error::bad("seed: the manifest must be a JSON object"));
     }
     let names: Vec<String> = blobs.iter().map(|b| b.name.clone()).collect();
     check_names(&names)?;
-    let manifest_bytes = serde_json::to_vec(manifest).map_err(|e| Error::json("manifeste", e))?;
+    let manifest_bytes = serde_json::to_vec(manifest).map_err(|e| Error::json("manifest", e))?;
     if manifest_bytes.len() > MAX_MANIFEST as usize {
         return Err(Error::bad(format!(
-            "seed: manifeste de {} octets (> {MAX_MANIFEST})",
+            "seed: manifest of {} bytes (> {MAX_MANIFEST})",
             manifest_bytes.len()
         )));
     }
@@ -336,7 +336,7 @@ fn parse_index(bytes: &[u8], count: u32) -> Result<Vec<Entry>> {
         let crc = u32_at(bytes, at + 16);
         if u32_at(bytes, at + 20) != 0 {
             return Err(Error::bad(format!(
-                "seed: entrée {name:?} réservée non nulle"
+                "seed: entry {name:?} reserved field is not zero"
             )));
         }
         at += ENTRY_TAIL;
@@ -349,7 +349,7 @@ fn parse_index(bytes: &[u8], count: u32) -> Result<Vec<Entry>> {
     }
     if at != bytes.len() {
         return Err(Error::bad(format!(
-            "seed: index de {} octets, {at} consommés",
+            "seed: index of {} bytes, {at} consumed",
             bytes.len()
         )));
     }
@@ -363,7 +363,7 @@ pub fn verify(path: &Path) -> Result<Seed> {
 
 fn open_verified(path: &Path) -> Result<(File, Seed)> {
     let mut f =
-        File::open(path).map_err(|e| Error::io(format!("ouverture de {}", path.display()), e))?;
+        File::open(path).map_err(|e| Error::io(format!("opening {}", path.display()), e))?;
     let file_len = f
         .metadata()
         .map_err(|e| Error::io("seed: metadata", e))?
@@ -374,15 +374,15 @@ fn open_verified(path: &Path) -> Result<(File, Seed)> {
     let computed = crc32(&manifest_bytes);
     if computed != h.manifest_crc {
         return Err(Error::Checksum {
-            what: "seed: manifeste".to_string(),
+            what: "seed: manifest".to_string(),
             expected: computed,
             stored: h.manifest_crc,
         });
     }
     let manifest: Value =
-        serde_json::from_slice(&manifest_bytes).map_err(|e| Error::json("seed: manifeste", e))?;
+        serde_json::from_slice(&manifest_bytes).map_err(|e| Error::json("seed: manifest", e))?;
     if !manifest.is_object() {
-        return Err(Error::bad("seed: le manifeste n'est pas un objet JSON"));
+        return Err(Error::bad("seed: the manifest is not a JSON object"));
     }
 
     let index_off = HEADER as u64 + h.manifest_len as u64;
@@ -396,7 +396,7 @@ fn open_verified(path: &Path) -> Result<(File, Seed)> {
     for (name, &(offset, size)) in names.iter().zip(&spans) {
         if offset < data_start || offset.checked_add(size).is_none_or(|end| end > h.total) {
             return Err(Error::bad(format!(
-                "seed: {name:?} hors de la zone de données (offset {offset:#x}, taille {size}, total {:#x})",
+                "seed: {name:?} outside the data area (offset {offset:#x}, size {size}, total {:#x})",
                 h.total
             )));
         }
@@ -404,7 +404,7 @@ fn open_verified(path: &Path) -> Result<(File, Seed)> {
     spans.sort_unstable();
     for pair in spans.windows(2) {
         if pair[0].0 + pair[0].1 > pair[1].0 {
-            return Err(Error::bad("seed: blobs qui se recouvrent"));
+            return Err(Error::bad("seed: overlapping blobs"));
         }
     }
     for e in &entries {
@@ -422,7 +422,7 @@ fn open_verified(path: &Path) -> Result<(File, Seed)> {
 
 fn blob_crc(f: &mut File, e: &Entry) -> Result<u32> {
     f.seek(SeekFrom::Start(e.offset))
-        .map_err(|e| Error::io("seed: seek du blob", e))?;
+        .map_err(|e| Error::io("seed: seeking the blob", e))?;
     let mut crc = crc32_begin();
     let mut left = e.size;
     let mut buf = vec![0u8; CHUNK.min(e.size.max(1) as usize)];
@@ -430,7 +430,7 @@ fn blob_crc(f: &mut File, e: &Entry) -> Result<u32> {
         let want = CHUNK.min(left as usize);
         let n = f
             .read(&mut buf[..want])
-            .map_err(|err| Error::io(format!("seed: lecture du blob {:?}", e.name), err))?;
+            .map_err(|err| Error::io(format!("seed: reading blob {:?}", e.name), err))?;
         if n == 0 {
             return Err(Error::Truncated {
                 what: "seed: blob".to_string(),
@@ -457,11 +457,11 @@ pub fn pack<P: AsRef<Path>>(paths: &[P], out: &Path) -> Result<Seed> {
     let mut blobs = Vec::with_capacity(paths.len());
     for p in paths {
         let p = p.as_ref();
-        let data = fs::read(p).map_err(|e| Error::io(format!("lecture de {}", p.display()), e))?;
+        let data = fs::read(p).map_err(|e| Error::io(format!("reading {}", p.display()), e))?;
         let name = p
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
-            .ok_or_else(|| Error::UnsafeName(format!("seed: {} n'a pas de nom", p.display())))?;
+            .ok_or_else(|| Error::UnsafeName(format!("seed: {} has no name", p.display())))?;
         blobs.push(Blob::new(name, data));
     }
     let manifest = auto_manifest(&blobs)?;
@@ -474,10 +474,9 @@ pub fn pack<P: AsRef<Path>>(paths: &[P], out: &Path) -> Result<Seed> {
 pub fn pack_dir(dir: &Path, out: &Path) -> Result<Seed> {
     let out_abs = std::path::absolute(out).ok();
     let mut paths: Vec<PathBuf> = Vec::new();
-    let rd =
-        fs::read_dir(dir).map_err(|e| Error::io(format!("lecture de {}", dir.display()), e))?;
+    let rd = fs::read_dir(dir).map_err(|e| Error::io(format!("reading {}", dir.display()), e))?;
     for e in rd {
-        let e = e.map_err(|e| Error::io("seed: parcours du dossier", e))?;
+        let e = e.map_err(|e| Error::io("seed: walking the folder", e))?;
         if !e.file_type().map(|t| t.is_file()).unwrap_or(false) {
             continue;
         }
@@ -514,10 +513,10 @@ fn auto_manifest(blobs: &[Blob]) -> Result<Value> {
 /// laisse aucun fichier partiel.
 pub fn unpack(path: &Path, dir: &Path) -> Result<Seed> {
     let (mut f, seed) = open_verified(path)?;
-    fs::create_dir_all(dir).map_err(|e| Error::io(format!("création de {}", dir.display()), e))?;
+    fs::create_dir_all(dir).map_err(|e| Error::io(format!("creating {}", dir.display()), e))?;
 
     let mut manifest =
-        serde_json::to_vec_pretty(&seed.manifest).map_err(|e| Error::json("seed: manifeste", e))?;
+        serde_json::to_vec_pretty(&seed.manifest).map_err(|e| Error::json("seed: manifest", e))?;
     manifest.push(b'\n');
     write_atomic(&dir.join(MANIFEST_FILE), &manifest)?;
 
@@ -529,7 +528,7 @@ pub fn unpack(path: &Path, dir: &Path) -> Result<Seed> {
             Ok(()) => {
                 fs::rename(&tmp, &dest).map_err(|err| {
                     let _ = fs::remove_file(&tmp);
-                    Error::io(format!("rename vers {}", dest.display()), err)
+                    Error::io(format!("renaming to {}", dest.display()), err)
                 })?;
             }
             Err(err) => {
@@ -543,9 +542,9 @@ pub fn unpack(path: &Path, dir: &Path) -> Result<Seed> {
 
 fn write_blob(f: &mut File, e: &Entry, tmp: &Path) -> Result<()> {
     f.seek(SeekFrom::Start(e.offset))
-        .map_err(|err| Error::io("seed: seek du blob", err))?;
-    let mut out = File::create(tmp)
-        .map_err(|err| Error::io(format!("création de {}", tmp.display()), err))?;
+        .map_err(|err| Error::io("seed: seeking the blob", err))?;
+    let mut out =
+        File::create(tmp).map_err(|err| Error::io(format!("creating {}", tmp.display()), err))?;
     let mut crc = crc32_begin();
     let mut left = e.size;
     let mut buf = vec![0u8; CHUNK.min(e.size.max(1) as usize)];
@@ -553,7 +552,7 @@ fn write_blob(f: &mut File, e: &Entry, tmp: &Path) -> Result<()> {
         let want = CHUNK.min(left as usize);
         let n = f
             .read(&mut buf[..want])
-            .map_err(|err| Error::io(format!("seed: lecture du blob {:?}", e.name), err))?;
+            .map_err(|err| Error::io(format!("seed: reading blob {:?}", e.name), err))?;
         if n == 0 {
             return Err(Error::Truncated {
                 what: "seed: blob".to_string(),
@@ -562,17 +561,17 @@ fn write_blob(f: &mut File, e: &Entry, tmp: &Path) -> Result<()> {
             });
         }
         out.write_all(&buf[..n])
-            .map_err(|err| Error::io(format!("écriture de {}", tmp.display()), err))?;
+            .map_err(|err| Error::io(format!("writing {}", tmp.display()), err))?;
         crc = crc32_update(crc, &buf[..n]);
         left -= n as u64;
     }
     out.sync_all()
-        .map_err(|err| Error::io(format!("sync de {}", tmp.display()), err))?;
+        .map_err(|err| Error::io(format!("syncing {}", tmp.display()), err))?;
     drop(out);
     let crc = crc32_end(crc);
     if crc != e.crc {
         return Err(Error::Checksum {
-            what: format!("seed: blob {:?} dépaqueté", e.name),
+            what: format!("seed: unpacked blob {:?}", e.name),
             expected: crc,
             stored: e.crc,
         });

@@ -260,7 +260,7 @@ fn false_declared_size_is_rejected() {
     fix_header_crc(&mut bytes);
     fs::write(&pack, &bytes).unwrap();
     match hc_ota::verify(&pack, &test_pubkey()) {
-        Err(Error::ManifestMismatch(m)) => assert!(m.contains("octets"), "{m}"),
+        Err(Error::ManifestMismatch(m)) => assert!(m.contains("bytes"), "{m}"),
         other => panic!("taille affirmée fausse: {other:?}"),
     }
 }
@@ -349,7 +349,7 @@ fn packdir_refuses_a_folder_that_contradicts_the_title_id() {
     )
     .unwrap();
     let err = hc_ota::manifest_from_dir(&src, None, 1).unwrap_err();
-    assert!(err.to_string().contains("renommer le dossier"), "{err}");
+    assert!(err.to_string().contains("rename the folder"), "{err}");
 }
 
 #[test]
@@ -570,7 +570,7 @@ fn dry_run_writes_nothing_and_lists_the_plan() {
     assert_eq!(report.entries.len(), 2);
     assert_eq!(report.count(Action::Create), 2);
     assert_eq!(report.written(), 0);
-    assert!(report.lines()[0].starts_with("créer"));
+    assert!(report.lines()[0].starts_with("create"));
     assert!(!dest.exists(), "dry-run ne crée même pas le dossier");
     let mut after: Vec<_> = fs::read_dir(t.path())
         .unwrap()
@@ -586,8 +586,8 @@ fn dry_run_writes_nothing_and_lists_the_plan() {
     fs::write(&target, tsv("0100AAAAAAAAAAAA", 99, "9.9.9", "futur")).unwrap();
     let report = hc_ota::install(&manifest, &blocked, true).unwrap();
     assert_eq!(report.count(Action::Refused), 1);
-    assert!(report.lines()[0].contains("refusé"));
-    assert!(report.lines()[0].contains("installé v99"));
+    assert!(report.lines()[0].contains("refused"));
+    assert!(report.lines()[0].contains("installed v99"));
     assert!(
         !blocked.join(&manifest.profiles[1].path).exists(),
         "dry-run n'écrit pas les autres profils non plus"
@@ -673,7 +673,7 @@ fn cli_pack_then_verify_accepts_then_refuses_one_altered_byte() {
     assert_eq!(bad.status.code(), Some(1));
     let stderr = String::from_utf8_lossy(&bad.stderr);
     assert!(
-        stderr.contains("SHA-256") && stderr.contains("manifeste"),
+        stderr.contains("SHA-256") && stderr.contains("manifest"),
         "message: {stderr}"
     );
 
@@ -748,5 +748,5 @@ fn cli_refuses_a_pack_signed_with_another_key() {
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("signature Ed25519 refusée"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Ed25519 signature refused"));
 }

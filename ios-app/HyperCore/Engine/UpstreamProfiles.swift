@@ -68,7 +68,7 @@ enum UpstreamProfiles {
     /// Returns the HTTP status, or a negative number with `message` set.
     static func get(url: String, accept: String, maxBytes: Int64, outPath: String, message: inout String) -> Int32 {
         guard allowedPrefixes.contains(where: { url.hasPrefix($0) }), let u = URL(string: url) else {
-            message = "URL refusée par l'app : \(url)"
+            message = "URL refused by the app: \(url)"
             return -2
         }
         return performGet(url: u, urlString: url, accept: accept, maxBytes: maxBytes, outPath: outPath, allowConditional: true, message: &message)
