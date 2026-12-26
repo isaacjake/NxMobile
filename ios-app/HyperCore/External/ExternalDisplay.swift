@@ -233,4 +233,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         }
         return config
     }
+
+    /// Landscape alone for an exported game whose « Ouvrir en paysage » is on (App/DefaultOrientation.swift); the external display's window is left alone.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        window?.windowScene?.session.role == .windowExternalDisplayNonInteractive ? .all : DefaultOrientation.mask
+    }
 }
