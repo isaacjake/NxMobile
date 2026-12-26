@@ -17,7 +17,7 @@ struct PlayerSavesSheet: View {
     private var id: String { game?.id ?? "" }
 
     var body: some View {
-        let palette = game.map { CoverPalette.forItem(name: $0.name, iconData: $0.icon) } ?? .defaultFallback
+        let palette = CoverPalette.player(game)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -101,7 +101,7 @@ struct PlayerSettingsSheet: View {
     @State private var glCapture = AppSettings.bool(ExportedGame.glCaptureKey, default: false)
 
     var body: some View {
-        let palette = game.map { CoverPalette.forItem(name: $0.name, iconData: $0.icon) } ?? .defaultFallback
+        let palette = CoverPalette.player(game)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -145,7 +145,7 @@ struct PlayerLanguageSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        let palette = game.map { CoverPalette.forItem(name: $0.name, iconData: $0.icon) } ?? .defaultFallback
+        let palette = CoverPalette.player(game)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -181,7 +181,7 @@ struct PlayerDiagnosticsSheet: View {
     private func v(_ key: String) -> String { m[key].flatMap { $0.isEmpty ? nil : $0 } ?? "—" }
 
     var body: some View {
-        let palette = game.map { CoverPalette.forItem(name: $0.name, iconData: $0.icon) } ?? .defaultFallback
+        let palette = CoverPalette.player(game)
         // the RomFS.img the player imported (in extract/, or dropped at the root of Documents and moved in place at launch)
         let romfsImported = ExportedGame.isValidFullRomfs(Engine.documents.appendingPathComponent("extract/RomFS.img"))
             || ["RomFS.img", "romfs.img"].contains { ExportedGame.isValidFullRomfs(Engine.documents.appendingPathComponent($0)) }
@@ -307,7 +307,7 @@ struct PlayerNASSheet: View {
     @State private var tick = 0
 
     var body: some View {
-        let palette = game.map { CoverPalette.forItem(name: $0.name, iconData: $0.icon) } ?? .defaultFallback
+        let palette = CoverPalette.player(game)
         let src = NASLink.playerSource
         let ready = src.map { _ in tick >= 0 && AutoSaveSync.target != nil } ?? false
         ScrollView {

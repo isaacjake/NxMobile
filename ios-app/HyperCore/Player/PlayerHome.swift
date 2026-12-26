@@ -84,6 +84,16 @@ extension ExportedGame {
     }
 }
 
+extension CoverPalette {
+    /// The colours of every screen of an exported app: the app's own cream (`Theme.accent`) for buttons, selections and switches, so an
+    /// export looks like iBuilderNX whatever its cover. Only the light behind the cover (`glow`) still comes from the art.
+    static func player(_ game: GameEntry?) -> CoverPalette {
+        CoverPalette(primary: Theme.accent, secondary: Theme.accent,
+                     glow: game.map { forItem(name: $0.name, iconData: $0.icon).glow } ?? Theme.accent,
+                     bright: Theme.accent, onAccent: Theme.onAccent, onPrimary: Theme.onAccent)
+    }
+}
+
 struct PlayerHome: View {
     let isPlaying: Bool
     let play: (GameEntry) -> Void
@@ -135,13 +145,13 @@ struct PlayerHome: View {
         ZStack {
             Theme.ground.ignoresSafeArea()
             if let game {
-                let palette = CoverPalette.forItem(name: game.name, iconData: game.icon)
+                let palette = CoverPalette.player(game)
                 cinemaBackdrop(game: game, palette: palette)
                 ScrollView {
                     VStack(spacing: 18) {
                         CoverView(name: game.name, icon: game.icon, radius: 34, initialsSize: 72)
                             .frame(width: 204, height: 204)
-                            .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(palette.primary.opacity(0.45), lineWidth: 1.5))
+                            .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                             .shadow(color: palette.glow.opacity(0.75), radius: 28, y: 16)
                             .padding(.top, 38)
                             .accessibilityIdentifier("player-cover")
@@ -183,7 +193,6 @@ struct PlayerHome: View {
                                     .background(
                                         Capsule().fill(canPlay ? palette.primary : Theme.raised)
                                     )
-                                    .shadow(color: (shaderPack.ready && gameFilesReady) ? palette.glow.opacity(0.6) : .clear, radius: 16, y: 6)
                             }
                             .buttonStyle(.plain)
                             .disabled(!canPlay)
@@ -280,7 +289,7 @@ struct PlayerHome: View {
                 if let game {
                     // RomFS files and cheats are applied at each start (`apply_mods`): no rebuild, which a player cannot do
                     ModsSheet(name: game.name, titleId: game.id, built: false, onRebuild: {})
-                        .environment(\.gameAccent, CoverPalette.forItem(name: game.name, iconData: game.icon).bright)
+                        .environment(\.gameAccent, CoverPalette.player(game).bright)
                 }
             case .nas: PlayerNASSheet(game: game)
             case .language: PlayerLanguageSheet(game: game)
